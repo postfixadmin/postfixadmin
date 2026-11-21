@@ -306,7 +306,7 @@
         <div class="btn-group">
             {if $msg.can_create}
                 {assign var=tmpdomain value=""}
-                {if isset($fDomain)}
+                {if isset($fDomain) && $fDomain !== '*'} {* '*' = "All domains" in list-virtual.php *}
                     {assign var=tmpdomain value="&domain={$fDomain|escape:url}"} {* plain '&' - escaped on output *}
                 {/if}
                 <a href="edit.php?table={$table|escape:"url"}{$tmpdomain}" role="button"
@@ -314,7 +314,7 @@
                             class="bi bi-plus-circle"
                             aria-hidden="true"></span> {$PALANG.{$formconf.create_button}}</a>
             {/if}
-            <a href="list.php?table={$table|escape:"url"}&amp;output=csv&amp;domain={$domain_selected|escape:url}"
+            <a href="list.php?table={$table|escape:"url"}&amp;output=csv&amp;domain={$domain_selected|escape:url}{$csv_params|default:''}"
                 role="button"
                 class="btn btn-secondary"><span class="bi bi-box-arrow-up-right"
                                                 aria-hidden="true"></span> {$PALANG.download_csv}</a>
