@@ -97,6 +97,9 @@ class DomainHandler extends PFAHandler
             $query_display_domainquota = 'round(coalesce(__used_quota/' . intval(Config::read('quota_multiplier')) . ',0))';
         }
 
+        $smtpStatus = Config::bool('smtp_active_flag');
+        $smtpCount = $smtpStatus ? ', sum(case when smtp_active then 1 else 0 end) as __smtp_enabled_count' : '';
+
         # NOTE: There are dependencies between alias_count, mailbox_count and total_quota.
         # NOTE: If you disable "display in list" for one of them, the SQL query for the others might break.
         # NOTE: (Disabling all of them shouldn't be a problem.)
@@ -135,7 +138,7 @@ class DomainHandler extends PFAHandler
            'mailboxes'         => self::pacol($super,     $super, 0,      'num' , 'mailboxes'                    , 'pAdminEdit_domain_aliases_text'   , Config::read('mailboxes')),
            'mailbox_count'     => self::pacol(0,          0,      1,      'vnum', ''                             , ''                                 , '', array(), 0, 1,
                /*select*/ 'coalesce(__mailbox_count,0) as mailbox_count',
-               /*extrafrom*/ 'left join ( select count(*) as __mailbox_count, sum(quota) as __total_quota' . $mailbox_quota_select . $mailbox_full_select . ', domain as __mailbox_domain from ' . table_by_key('mailbox') . $mailbox_quota_join .
+               /*extrafrom*/ 'left join ( select count(*) as __mailbox_count, sum(quota) as __total_quota' . $mailbox_quota_select . $mailbox_full_select . $smtpCount . ', domain as __mailbox_domain from ' . table_by_key('mailbox') . $mailbox_quota_join .
                              ' group by domain) as __mailbox on domain = __mailbox_domain'),
             'mailboxes_quot'   => self::pacol(0,          0,      1,       'quot', 'mailboxes'                    , ''                                 , 0, array(), 0, 0,  db_quota_text('__mailbox_count', 'mailboxes', 'mailboxes_quot')),
             '_mailboxes_quot_percent' => self::pacol(0,  0,      1,       'vnum', ''                             , ''                                 , 0, array(), 0, 0,   db_quota_percent('__mailbox_count', 'mailboxes', '_mailboxes_quot_percent')),
@@ -153,6 +156,8 @@ class DomainHandler extends PFAHandler
                /*options*/ Config::read_array('transport_options')),
            'backupmx'          => self::pacol($super,     $super, 1,      'bool', 'pAdminEdit_domain_backupmx'   , ''                                 , 0),
            'active'            => self::pacol($super,     $super, 1,      'bool', 'active'                       , ''                                 , 1),
+            'smtp_status' => self::pacol(0, 0, (int)$smtpStatus, 'vnum', '', '', 0, array(), 0, 0,
+                $smtpStatus ? 'coalesce(__smtp_enabled_count,0) as smtp_status' : '0 as smtp_status'),
            'default_aliases'   => self::pacol($this->new, $this->new, 0,  'bool', 'pAdminCreate_domain_defaultaliases', ''                            , 1,array(), /*not in db*/ 1),
            'created'           => self::pacol(0,          0,      0,      'ts',   'created'                      , ''),
            'modified'          => self::pacol(0,          0,      $super, 'ts',   'last_modified'                , ''),
@@ -167,6 +172,33 @@ class DomainHandler extends PFAHandler
                 /*not_in_db*/ 0,
                 /*dont_write_to_db*/ 1,
                 /*select*/ $this->is_superadmin . ' as _can_delete'),
+        );
+    }
+
+    protected function filterSearchCondition(array $condition): array
+    {
+        // This aggregate is presentation data, not a portable SQL filter.
+        unset($condition['smtp_status']);
+        return parent::filterSearchCondition($condition);
+    }
+
+    public function updateMailboxSmtp(string $domain, bool $enabled): int
+    {
+        // The bulk update cannot run per-mailbox post-edit scripts.
+        if (!Config::bool('smtp_active_flag') || Config::read_string('mailbox_postedit_script') !== '') {
+            throw new LogicException('Bulk SMTP changes are unavailable');
+        }
+
+        if (!$this->init($domain)) {
+            throw new InvalidArgumentException(Config::lang('invalid_parameter'));
+        }
+
+        $table = table_by_key('mailbox');
+        $modified = db_sqlite() ? "datetime('now')" : 'now()';
+        return db_execute(
+            "UPDATE $table SET smtp_active = :enabled, modified = $modified WHERE domain = :domain AND smtp_active = :previous",
+            ['enabled' => db_get_boolean($enabled), 'domain' => $this->id, 'previous' => db_get_boolean(!$enabled)],
+            true
         );
     }
 

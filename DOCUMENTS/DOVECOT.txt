@@ -158,6 +158,10 @@ and you're using dovecot sasl with postfix, the dovecot queries can be updated t
 password_query = SELECT username AS user,password FROM mailbox WHERE username = '%u' AND (('%s' = 'smtp' AND smtp_active = '1') OR ('%s' <> 'smtp' AND active = '1'))
 user_query = SELECT CONCAT('/var/mail/vmail/', maildir) AS home, 1001 AS uid, 1001 AS gid, CONCAT('*:bytes=', quota) AS quota_rule FROM mailbox WHERE username = '%u' AND (('%s' = 'smtp' AND smtp_active = '1') OR ('%s' <> 'smtp' AND active = '1'))
 
+The domain list also shows the number of mailboxes with SMTP enabled. Authorized
+administrators can enable or disable SMTP for all existing mailboxes in a domain.
+The bulk actions are unavailable when mailbox_postedit_script is configured.
+
 3. Permissions
 --------------
 
