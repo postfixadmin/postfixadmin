@@ -15,8 +15,8 @@ set_exception_handler(function ($exception) {
 
         $smarty = PFASmarty::getInstance();
         $smarty->configureTheme($relPath);
-        $smarty->assign('title', Config::lang('session_expired_title') ?: 'Session expired');
-        $smarty->assign('message', Config::lang('session_expired_message') ?: 'The page token is no longer valid. Please return and try again.');
+        $smarty->assign('title', Config::lang('session_expired_title') ?: 'Page expired');
+        $smarty->assign('message', Config::lang('session_expired_message') ?: 'Click Continue, then try your action again.');
         $smarty->assign('button', Config::lang('session_expired_button') ?: 'Continue');
         $smarty->display('session-expired.tpl');
         exit(0);
