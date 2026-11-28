@@ -115,6 +115,7 @@ $PALANG['smtp_domain_confirm'] = 'Apply the SMTP change to every mailbox in this
 $PALANG['smtp_domain_enable'] = 'Enable all'; # XXX
 $PALANG['smtp_domain_disable'] = 'Disable all'; # XXX
 $PALANG['smtp_domain_updated'] = 'Mailboxes updated: %s'; # XXX
+$PALANG['smtp_domain_tooltip'] = 'SMTP: %enabled% of %total% mailboxes enabled. Click for options.'; # XXX
 $PALANG['and_x_more'] = '[and %s more...]'; # XXX
 $PALANG['pOverview_mailbox_username'] = 'E-pošta';
 $PALANG['name'] = 'Ime';

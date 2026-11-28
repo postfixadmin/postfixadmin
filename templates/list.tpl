@@ -150,8 +150,10 @@
                                                 {assign var="smtp_label" value=$PALANG.smtp_domain_some}
                                             {/if}
                                         {/if}
+                                        {assign var="smtp_tooltip" value=$PALANG.smtp_domain_tooltip|replace:'%enabled%':$smtp_count|replace:'%total%':$smtp_total}
                                         <button type="button" class="btn btn-sm btn-{$smtp_color}"
                                                 aria-haspopup="dialog"
+                                                title="{$smtp_tooltip}"
                                                 aria-label="{$PALANG.smtp_active}: {$smtp_label}, {$smtp_count}/{$smtp_total}"
                                                 onclick="this.nextElementSibling.showModal();">
                                             <span class="bi bi-envelope" aria-hidden="true"></span>
