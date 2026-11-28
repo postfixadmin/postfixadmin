@@ -21,7 +21,7 @@ if ($enabled !== '0' && $enabled !== '1') {
 $handler = new DomainHandler(0, $username);
 try {
     $count = $handler->updateMailboxSmtp(safepost('domain'), $enabled === '1');
-    flash_info(Config::lang_f('smtp_domain_updated', $count));
+    flash_info(Config::lang_f('smtp_domain_updated', (string)$count));
 } catch (InvalidArgumentException $exception) {
     http_response_code(403);
     exit;
