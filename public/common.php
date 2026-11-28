@@ -10,7 +10,15 @@ set_exception_handler(function ($exception) {
         // Apache replaces the status line with "500 Internal Server Error".
         // Always HTTP/1.1: mod_php only applies a status line starting with "HTTP/1.".
         header('HTTP/1.1 419 Page Expired', true, 419);
-        require __DIR__ . '/../templates/session-expired.php';
+        // pages under users/ need '../' to reach css/images etc.
+        $relPath = basename(dirname($_SERVER['SCRIPT_NAME'] ?? '')) === 'users' ? '../' : '';
+
+        $smarty = PFASmarty::getInstance();
+        $smarty->configureTheme($relPath);
+        $smarty->assign('title', Config::lang('session_expired_title') ?: 'Session expired');
+        $smarty->assign('message', Config::lang('session_expired_message') ?: 'The page token is no longer valid. Please return and try again.');
+        $smarty->assign('button', Config::lang('session_expired_button') ?: 'Continue');
+        $smarty->display('session-expired.tpl');
         exit(0);
     }
 
