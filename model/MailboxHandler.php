@@ -373,8 +373,7 @@ class MailboxHandler extends PFAHandler
         );
 
         $result = ['changed' => 0, 'failed' => [], 'warnings' => [], 'auditFailed' => false];
-        $details = [];
-        $detailLimit = 10;
+        $changedAddresses = [];
         foreach ($mailboxes as $row) {
             if (!(int)$row['needs_change']) {
                 continue;
@@ -405,21 +404,19 @@ class MailboxHandler extends PFAHandler
                 continue;
             }
 
-            $result['changed']++;
-            if ($result['changed'] <= $detailLimit) {
-                $details[] = $address;
-            }
+            $changedAddresses[] = $address;
             if (!$saved || $handler->errormsg !== []) {
                 $result['warnings'][] = $address;
             }
         }
 
-        if ($result['changed'] > 0) {
-            $changed = $result['changed'];
+        $changed = count($changedAddresses);
+        $result['changed'] = $changed;
+        if ($changed > 0) {
             $total = count($mailboxes);
             $data = "$changed/$total";
-            if ($changed < $total && $changed <= $detailLimit) {
-                $data .= ': ' . implode(', ', $details);
+            if ($changed < $total && $changed <= 10) {
+                $data .= ': ' . implode(', ', $changedAddresses);
             }
             try {
                 $result['auditFailed'] = !db_log($domain, $enabled ? 'enable_domain_smtp' : 'disable_domain_smtp', $data);
