@@ -348,8 +348,10 @@ class MailboxHandler extends PFAHandler
         return $ok && parent::set($values);
     }
 
-    private bool $bulkSmtpEdit = false;
-    private bool $smtpPostSaveStarted = false;
+    protected function bulkEditableFields(): array
+    {
+        return Config::bool('smtp_active_flag') ? ['smtp_active'] : [];
+    }
 
     /**
      * @return array{changed: int, failed: list<string>, warnings: list<string>, auditFailed: bool}
@@ -372,46 +374,23 @@ class MailboxHandler extends PFAHandler
             ['domain' => $domain, 'previous' => db_get_boolean(!$enabled)]
         );
 
-        $result = ['changed' => 0, 'failed' => [], 'warnings' => [], 'auditFailed' => false];
-        $changedAddresses = [];
+        $ids = [];
         foreach ($mailboxes as $row) {
-            if (!(int)$row['needs_change']) {
-                continue;
-            }
-
-            $address = (string)$row['username'];
-            $handler = new self(0, $admin);
-            $handler->bulkSmtpEdit = true;
-            try {
-                if (!$handler->init($address) || $handler->result()['domain'] !== $domain
-                    || !isset($handler->result()['smtp_active'])) {
-                    $result['failed'][] = $address;
-                    continue;
-                }
-                if ((bool)$handler->result()['smtp_active'] === $enabled) {
-                    continue;
-                }
-                $saved = $handler->set(['smtp_active' => $enabled ? '1' : '0'])
-                    && isset($handler->values['smtp_active'])
-                    && $handler->save();
-            } catch (Throwable $exception) {
-                error_log('PostfixAdmin: mailbox SMTP update failed (' . get_class($exception) . ')');
-                $saved = false;
-            }
-
-            if (!$handler->smtpPostSaveStarted) {
-                $result['failed'][] = $address;
-                continue;
-            }
-
-            $changedAddresses[] = $address;
-            if (!$saved || $handler->errormsg !== []) {
-                $result['warnings'][] = $address;
+            if ((int)$row['needs_change']) {
+                $ids[] = (string)$row['username'];
             }
         }
-
+        $bulk = self::bulkEditField(
+            $ids,
+            'smtp_active',
+            $enabled ? '1' : '0',
+            static fn () => new self(0, $admin),
+            static fn (array $record): bool => ($record['domain'] ?? null) === $domain,
+            false
+        );
+        $changedAddresses = $bulk['changed'];
         $changed = count($changedAddresses);
-        $result['changed'] = $changed;
+        $result = ['changed' => $changed, 'failed' => $bulk['failed'], 'warnings' => $bulk['warnings'], 'auditFailed' => false];
         if ($changed > 0) {
             $total = count($mailboxes);
             $data = "$changed/$total";
@@ -429,17 +408,8 @@ class MailboxHandler extends PFAHandler
         return $result;
     }
 
-    protected function logSavedChange(): void
-    {
-        if (!$this->bulkSmtpEdit) {
-            parent::logSavedChange();
-        }
-    }
-
     protected function postSave(): bool
     {
-        $this->smtpPostSaveStarted = $this->bulkSmtpEdit;
-
         if ($this->new) {
             if (!$this->mailbox_post_script()) {
                 # return false; # TODO: should this be fatal?

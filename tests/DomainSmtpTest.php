@@ -34,6 +34,23 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
             }
             db_insert('domain_admins', ['username' => $admin, 'domain' => $managed, 'active' => true], ['created'], true);
 
+            $batch = new class () extends MailboxHandler {
+                public static function attemptGeneralActivationEdit(string $admin, string $id): array
+                {
+                    return self::bulkEditField(
+                        [$id],
+                        'active',
+                        '0',
+                        static fn () => new MailboxHandler(0, $admin),
+                        static fn (array $record): bool => true
+                    );
+                }
+            };
+            self::assertSame(
+                ['changed' => [], 'failed' => [$first], 'warnings' => []],
+                $batch::attemptGeneralActivationEdit($admin, $first)
+            );
+
             $handler = new DomainHandler(0, $admin);
             self::assertTrue($handler->init($managed));
             self::assertSame(2, (int)$handler->result()['smtp_status']);
