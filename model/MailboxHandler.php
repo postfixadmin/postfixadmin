@@ -348,8 +348,101 @@ class MailboxHandler extends PFAHandler
         return $ok && parent::set($values);
     }
 
+    private bool $bulkSmtpEdit = false;
+    private bool $smtpPostSaveStarted = false;
+
+    /**
+     * @return array{changed: int, failed: list<string>, warnings: list<string>, auditFailed: bool}
+     */
+    public static function updateDomainSmtp(string $admin, string $domain, bool $enabled): array
+    {
+        if (!Config::bool('smtp_active_flag')) {
+            throw new LogicException('Bulk SMTP changes are unavailable');
+        }
+
+        $domain = strtolower($domain);
+        if ($admin === '' || !in_array($domain, list_domains_for_admin($admin), true)) {
+            throw new InvalidArgumentException(Config::lang('invalid_parameter'));
+        }
+
+        $table = table_by_key('mailbox');
+        $mailboxes = db_query_all(
+            "SELECT username, CASE WHEN smtp_active = :previous THEN 1 ELSE 0 END AS needs_change
+             FROM $table WHERE domain = :domain ORDER BY username",
+            ['domain' => $domain, 'previous' => db_get_boolean(!$enabled)]
+        );
+
+        $result = ['changed' => 0, 'failed' => [], 'warnings' => [], 'auditFailed' => false];
+        $details = [];
+        $detailLimit = 10;
+        foreach ($mailboxes as $row) {
+            if (!(int)$row['needs_change']) {
+                continue;
+            }
+
+            $address = (string)$row['username'];
+            $handler = new self(0, $admin);
+            $handler->bulkSmtpEdit = true;
+            try {
+                if (!$handler->init($address) || $handler->result()['domain'] !== $domain
+                    || !isset($handler->result()['smtp_active'])) {
+                    $result['failed'][] = $address;
+                    continue;
+                }
+                if ((bool)$handler->result()['smtp_active'] === $enabled) {
+                    continue;
+                }
+                $saved = $handler->set(['smtp_active' => $enabled ? '1' : '0'])
+                    && isset($handler->values['smtp_active'])
+                    && $handler->save();
+            } catch (Throwable $exception) {
+                error_log('PostfixAdmin: mailbox SMTP update failed (' . get_class($exception) . ')');
+                $saved = false;
+            }
+
+            if (!$handler->smtpPostSaveStarted) {
+                $result['failed'][] = $address;
+                continue;
+            }
+
+            $result['changed']++;
+            if ($result['changed'] <= $detailLimit) {
+                $details[] = $address;
+            }
+            if (!$saved || $handler->errormsg !== []) {
+                $result['warnings'][] = $address;
+            }
+        }
+
+        if ($result['changed'] > 0) {
+            $changed = $result['changed'];
+            $total = count($mailboxes);
+            $data = "$changed/$total";
+            if ($changed < $total && $changed <= $detailLimit) {
+                $data .= ': ' . implode(', ', $details);
+            }
+            try {
+                $result['auditFailed'] = !db_log($domain, $enabled ? 'enable_domain_smtp' : 'disable_domain_smtp', $data);
+            } catch (Exception $exception) {
+                error_log('PostfixAdmin: domain SMTP audit failed (' . get_class($exception) . ')');
+                $result['auditFailed'] = true;
+            }
+        }
+
+        return $result;
+    }
+
+    protected function logSavedChange(): void
+    {
+        if (!$this->bulkSmtpEdit) {
+            parent::logSavedChange();
+        }
+    }
+
     protected function postSave(): bool
     {
+        $this->smtpPostSaveStarted = $this->bulkSmtpEdit;
+
         if ($this->new) {
             if (!$this->mailbox_post_script()) {
                 # return false; # TODO: should this be fatal?

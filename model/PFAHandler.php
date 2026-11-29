@@ -607,8 +607,8 @@ abstract class PFAHandler
 
         $result = $this->postSave();
 
-        # db_log() even if postSave() failed
-        db_log($this->domain, $this->msg['logname'], $this->id);
+        // Log the write even if postSave() failed.
+        $this->logSavedChange();
 
         if ($result) {
             # return success message
@@ -617,6 +617,11 @@ abstract class PFAHandler
         }
 
         return $result;
+    }
+
+    protected function logSavedChange(): void
+    {
+        db_log($this->domain, $this->msg['logname'], $this->id);
     }
 
     /**

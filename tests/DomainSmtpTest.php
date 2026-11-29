@@ -25,10 +25,11 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
                         'domain' => $domain,
                         'password' => 'unused',
                         'name' => '',
-                        'maildir' => '',
+                        'maildir' => 'test-maildir/',
                         'active' => $name === 'first',
                         'smtp_active' => true,
                     ]);
+                    db_insert('alias', ['address' => $name . '@' . $domain, 'goto' => $name . '@' . $domain, 'domain' => $domain]);
                 }
             }
             db_insert('domain_admins', ['username' => $admin, 'domain' => $managed, 'active' => true], ['created'], true);
@@ -36,15 +37,24 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
             $handler = new DomainHandler(0, $admin);
             self::assertTrue($handler->init($managed));
             self::assertSame(2, (int)$handler->result()['smtp_status']);
-            self::assertSame(2, $handler->updateMailboxSmtp($managed, false));
+            self::assertSame(
+                ['changed' => 2, 'failed' => [], 'warnings' => [], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, false)
+            );
             self::assertTrue($handler->init($managed));
             self::assertSame(0, (int)$handler->result()['smtp_status']);
 
             db_update('mailbox', 'username', $first, ['smtp_active' => true]);
             self::assertTrue($handler->init($managed));
             self::assertSame(1, (int)$handler->result()['smtp_status']);
-            self::assertSame(1, $handler->updateMailboxSmtp($managed, true));
-            self::assertSame(0, $handler->updateMailboxSmtp($managed, true));
+            self::assertSame(
+                ['changed' => 1, 'failed' => [], 'warnings' => [], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, true)
+            );
+            self::assertSame(
+                ['changed' => 0, 'failed' => [], 'warnings' => [], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, true)
+            );
             self::assertTrue($handler->init($managed));
             self::assertSame(2, (int)$handler->result()['smtp_status']);
 
@@ -57,8 +67,9 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
 
             $logTable = table_by_key('log');
             $entries = db_query_all(
-                "SELECT action, data FROM $logTable WHERE domain = :domain ORDER BY action",
-                ['domain' => $managed]
+                "SELECT action, data FROM $logTable WHERE domain = :domain
+                 AND action IN (:disable, :enable, :mailbox) ORDER BY action",
+                ['domain' => $managed, 'disable' => 'disable_domain_smtp', 'enable' => 'enable_domain_smtp', 'mailbox' => 'edit_mailbox']
             );
             self::assertSame([
                 ['action' => 'disable_domain_smtp', 'data' => '2/2'],
@@ -73,11 +84,15 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
                     'domain' => $managed,
                     'password' => 'unused',
                     'name' => '',
-                    'maildir' => '',
+                    'maildir' => 'test-maildir/',
                     'smtp_active' => false,
                 ]);
+                db_insert('alias', ['address' => $name . '@' . $managed, 'goto' => $name . '@' . $managed, 'domain' => $managed]);
             }
-            self::assertSame(11, $handler->updateMailboxSmtp($managed, true));
+            self::assertSame(
+                ['changed' => 11, 'failed' => [], 'warnings' => [], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, true)
+            );
             $largeEntry = db_query_one(
                 "SELECT data FROM $logTable WHERE domain = :domain AND action = :action ORDER BY id DESC LIMIT 1",
                 ['domain' => $managed, 'action' => 'enable_domain_smtp']
@@ -87,18 +102,47 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
             $translations = Config::read_array('__LANG');
             Config::write('__LANG', array_diff_key($translations, ['pViewlog_action_disable_domain_smtp' => true]));
             try {
-                $handler->updateMailboxSmtp($managed, false);
-                self::fail('A failed log write must roll back the mailbox update.');
-            } catch (Exception $exception) {
-                self::assertSame('Invalid log action : disable_domain_smtp', $exception->getMessage());
+                $result = MailboxHandler::updateDomainSmtp($admin, $managed, false);
+                self::assertSame(13, $result['changed']);
+                self::assertTrue($result['auditFailed']);
             } finally {
                 Config::write('__LANG', $translations);
             }
             self::assertTrue($handler->init($managed));
+            self::assertSame(0, (int)$handler->result()['smtp_status']);
+
+            db_execute(
+                "UPDATE $table SET smtp_active = :enabled WHERE domain = :domain AND username <> :mailbox",
+                ['enabled' => db_get_boolean(true), 'domain' => $managed, 'mailbox' => $first],
+                true
+            );
+            Config::write('mailbox_postedit_script', '/bin/false');
+            self::assertSame(
+                ['changed' => 1, 'failed' => [], 'warnings' => [$first], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, true)
+            );
+            self::assertTrue($handler->init($managed));
+            self::assertSame(13, (int)$handler->result()['smtp_status']);
+
+            $orphan = 'missing-alias@' . $managed;
+            db_insert('mailbox', [
+                'username' => $orphan,
+                'local_part' => 'missing-alias',
+                'domain' => $managed,
+                'password' => 'unused',
+                'name' => '',
+                'maildir' => 'test-maildir/',
+                'smtp_active' => false,
+            ]);
+            self::assertSame(
+                ['changed' => 0, 'failed' => [$orphan], 'warnings' => [], 'auditFailed' => false],
+                MailboxHandler::updateDomainSmtp($admin, $managed, true)
+            );
+            self::assertTrue($handler->init($managed));
             self::assertSame(13, (int)$handler->result()['smtp_status']);
 
             try {
-                $handler->updateMailboxSmtp($other, false);
+                MailboxHandler::updateDomainSmtp($admin, $other, false);
                 self::fail('The administrator must not change an unmanaged domain.');
             } catch (\InvalidArgumentException) {
                 $unchanged = db_query_one(
@@ -110,6 +154,7 @@ class DomainSmtpTest extends \PHPUnit\Framework\TestCase
         } finally {
             foreach ([$managed, $other] as $domain) {
                 db_delete('log', 'domain', $domain);
+                db_delete('alias', 'domain', $domain);
                 db_delete('mailbox', 'domain', $domain);
                 db_delete('domain_admins', 'domain', $domain);
                 db_delete('domain', 'domain', $domain);

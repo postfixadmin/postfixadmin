@@ -18,10 +18,18 @@ if ($enabled !== '0' && $enabled !== '1') {
     exit;
 }
 
-$handler = new DomainHandler(0, $username);
 try {
-    $count = $handler->updateMailboxSmtp(safepost('domain'), $enabled === '1');
-    flash_info(Config::lang_f('smtp_domain_updated', (string)$count));
+    $result = MailboxHandler::updateDomainSmtp($username, safepost('domain'), $enabled === '1');
+    flash_info(Config::lang_f('smtp_domain_updated', (string)$result['changed']));
+    if ($result['failed'] !== []) {
+        flash_error(Config::lang_f('smtp_domain_failed', implode(', ', $result['failed'])));
+    }
+    if ($result['warnings'] !== []) {
+        flash_error(Config::lang_f('smtp_domain_warnings', implode(', ', $result['warnings'])));
+    }
+    if ($result['auditFailed']) {
+        flash_error(Config::lang('smtp_domain_audit_failed'));
+    }
 } catch (InvalidArgumentException $exception) {
     http_response_code(403);
     exit;

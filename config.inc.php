@@ -840,7 +840,7 @@ $CONF['version'] = '4.0.1';
 // in your Dovecot SQL configuration.
 // The domain list also shows the SMTP status for all mailboxes in each domain.
 // Administrators can change all mailboxes in a domain they manage at once.
-// Bulk actions are unavailable when mailbox_postedit_script is configured.
+// Changes use the regular mailbox edit flow, including mailbox post-edit scripts.
 $CONF['smtp_active_flag'] = 'NO';
 
 // Domain list display.

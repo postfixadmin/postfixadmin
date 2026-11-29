@@ -181,7 +181,7 @@
                                                 </div>
                                                 <div class="modal-body p-3">
                                                     <p class="mb-0">{$smtp_label} · {$smtp_count}/{$smtp_total}</p>
-                                                    {if $smtp_total > 0 && !$CONF.mailbox_postedit_script}
+                                                    {if $smtp_total > 0}
                                                         <form class="d-flex flex-wrap gap-2 mt-3" method="post" action="domain-smtp.php"
                                                               data-confirm="{$PALANG.smtp_domain_confirm}"
                                                               onsubmit="return confirm(this.dataset.confirm);">
