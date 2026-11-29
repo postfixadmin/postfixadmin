@@ -15,9 +15,9 @@ set_exception_handler(function ($exception) {
 
         $smarty = PFASmarty::getInstance();
         $smarty->configureTheme($relPath);
-        $smarty->assign('title', Config::lang('session_expired_title') ?: 'Page expired');
-        $smarty->assign('message', Config::lang('session_expired_message') ?: 'Click Continue, then try your action again.');
-        $smarty->assign('button', Config::lang('session_expired_button') ?: 'Continue');
+        $smarty->assign('title', Config::lang('session_expired_title'));
+        $smarty->assign('message', Config::lang('session_expired_message'));
+        $smarty->assign('button', Config::lang('session_expired_button'));
         $smarty->display('session-expired.tpl');
         exit(0);
     }

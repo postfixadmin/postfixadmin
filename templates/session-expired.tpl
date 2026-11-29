@@ -1,28 +1,6 @@
 <!doctype html>
 <html lang="{$smarty.session.lang|default:'en'}" data-bs-theme="dark">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{$title} - Postfix Admin</title>
-    {literal}
-    <script>
-        try {
-            if (localStorage.getItem('bsTheme') === 'light') {
-                document.documentElement.dataset.bsTheme = 'light';
-            }
-        } catch {
-            // Keep the default theme when browser storage is unavailable.
-        }
-    </script>
-    {/literal}
-    {if $CONF.theme_favicon}
-        <link rel="shortcut icon" href="{$CONF.theme_favicon}">
-    {/if}
-    <link rel="stylesheet" href="{$CONF.theme_css}">
-    {if $CONF.theme_custom_css}
-        <link rel="stylesheet" href="{$CONF.theme_custom_css}">
-    {/if}
-</head>
+{include file='document-head.tpl' standalone=true}
 <body class="page-session-expired">
     <header class="navbar navbar-expand-xl bg-body-secondary">
         <div class="container-fluid">
