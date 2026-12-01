@@ -551,8 +551,9 @@ $CONF['fetchmail'] = 'YES';
 // (it will even accept 'rm -rf /' as MDA!)
 // This should be set to NO, except if you *really* trust *all* your users.
 $CONF['fetchmail_extra_options'] = 'NO';
-// Optional connection validation callback. See DOCUMENTS/FETCHMAIL_PHP.md.
-$CONF['fetchmail_validation_hook'] = '';
+// Enable the built-in connection check in the administration list.
+$CONF['fetchmail_validation_enabled'] = false;
+$CONF['fetchmail_binary'] = '/usr/bin/fetchmail';
 
 // Header
 $CONF['show_header_text'] = 'NO';

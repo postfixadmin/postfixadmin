@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 use PostfixAdmin\Fetchmail\Rules;
 
-require_once dirname(__DIR__) . '/ADDITIONS/fetchmail-check.php';
+require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
 
 final class FetchmailPhpRunnerTest extends TestCase
 {

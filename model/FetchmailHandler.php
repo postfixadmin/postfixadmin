@@ -20,7 +20,7 @@ class FetchmailHandler extends PFAHandler
 
         $extra = Config::intbool('fetchmail_extra_options');
         if ($this->validationEnabled()) {
-            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail-check.php';
+            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
         }
 
         $this->struct = array(
@@ -102,7 +102,7 @@ class FetchmailHandler extends PFAHandler
         $enabled = $this->validationEnabled();
         $current = $this->new ? [] : ($this->connectionRow() ?? []);
         if ($enabled || !empty($current['validation_state'])) {
-            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail-check.php';
+            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
             $connection = $this->values;
             if (isset($connection['src_password'])) {
                 $connection['src_password'] = base64_encode((string) $connection['src_password']);
@@ -130,7 +130,7 @@ class FetchmailHandler extends PFAHandler
 
     public function validationEnabled(): bool
     {
-        return !empty(Config::read('fetchmail_validation_hook'));
+        return Config::bool('fetchmail_validation_enabled');
     }
 
     private function connectionRow(): ?array
@@ -149,7 +149,7 @@ class FetchmailHandler extends PFAHandler
         if ($row === null || $row['domain'] !== ($this->result['domain'] ?? null)) {
             return null;
         }
-        $status = \PostfixAdmin\Fetchmail\invokeValidation(Config::read('fetchmail_validation_hook'), $row);
+        $status = \PostfixAdmin\Fetchmail\checkConnection($row, Config::read_string('fetchmail_binary'));
         $table = table_by_key('fetchmail');
         $values = [
             'id' => $this->id,

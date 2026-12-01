@@ -75,10 +75,10 @@ only for trusted users.
 ## Validate a connection from the administration list
 
 After applying the database revision that adds `fetchmail.validation_state`,
-enable the hook in the installation's `config.local.php`:
+enable the built-in connection check in the installation's `config.local.php`:
 
 ~~~php
-$CONF['fetchmail_validation_hook'] = '\PostfixAdmin\Fetchmail\checkConnection';
+$CONF['fetchmail_validation_enabled'] = true;
 ~~~
 
 In **Actions**, choose **Validate connection** for a saved rule. The check
@@ -89,7 +89,7 @@ messages or changing **Last attempt**. A successful check sets the rule to
 New rules and rules with changed connection settings need validation. If
 authentication is rejected during a scheduled poll, the rule is deactivated
 and needs another successful check. The PHP runner skips unvalidated rules
-when the hook is enabled. For a standalone INI that does not read the
+when connection validation is enabled. For a standalone INI that does not read the
 PostfixAdmin configuration, set `require_validation = "1"` as well.
 
 **View details** shows the validation diagnostic and the Fetchmail exit code
@@ -97,27 +97,22 @@ when available. If the provider requires an app password, enter that
 credential in **Password**. If it requires OAuth or browser authorization,
 the current runner cannot complete that flow. The built-in check is for
 standard IMAP/POP3 password connections. Rules with custom raw Fetchmail
-options require a custom validator. A validator receives the saved connection
-fields, including the Base64-encoded remote password. Keep its input out of logs.
+options are outside the built-in check.
 
-## CLI and web validation files
+## CLI and web validation
 
-`fetchmail.php` is the command-line entry point used by cron. It includes a
-Unix shebang so it can also be executed directly. `fetchmail-runtime.php`
-contains the shared code, and the web validation hook loads it through
-`fetchmail-check.php`. This lets PHP-FPM load the shared code without
-parsing the CLI shebang before `declare(strict_types=1)`.
-
-Virtual Vacation already has separate web and CLI entry points. Its web
-page does not include `VIRTUAL_VACATION/vacation.php`, the CLI mail transport.
+`fetchmail.php` is the only file needed on a host that runs the cron job.
+Invoke it with PHP. The administration action also uses its shared connection
+functions. The file has no shell header, so PHP-FPM can include it without
+starting a polling run. Set `fetchmail_binary` in the application configuration
+to use a different Fetchmail executable.
 
 ## Schedule the runner
 
-Keep `fetchmail.php` and `fetchmail-runtime.php` in the same directory. Use
-an unprivileged account that can read both PHP files and the INI, read the
+Use an unprivileged account that can read the PHP file and the INI, read the
 PostfixAdmin configuration when inherited, query and update the Fetchmail
-table, and write in `run_dir`. When invoked through PHP, the scripts only
-need to be readable by that account.
+table, and write in `run_dir`. When invoked through PHP, the script only
+needs to be readable by that account.
 
 Choose one scheduling method. The cron schedule controls when the runner
 wakes up. The rule's **Poll interval** controls when that rule is due, so a
