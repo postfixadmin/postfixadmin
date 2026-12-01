@@ -200,6 +200,24 @@ $smarty->assign('smarty_template', 'list');
 $smarty->assign('struct', $handler->getStruct());
 $smarty->assign('msg', $handler->getMsg());
 $smarty->assign('table', $table);
+if ($table === 'fetchmail') {
+    $validation_enabled = $handler->validationEnabled();
+    if ($validation_enabled) {
+        require_once dirname(__DIR__) . '/ADDITIONS/fetchmail-check.php';
+        foreach ($items as &$item) {
+            $state = (string) ($item['validation_state'] ?? '');
+            $validationLabel = \PostfixAdmin\Fetchmail\validationLabel($state);
+            $item['_validation_label'] = Config::lang($validationLabel);
+            if (in_array($validationLabel, ['pFetchmail_validation_app_password', 'pFetchmail_validation_web_login'], true)) {
+                $item['_validation_help'] = Config::lang($validationLabel . '_help');
+            }
+            $item['_validation_exit_code'] = \PostfixAdmin\Fetchmail\validationExitCode($state);
+            $item['_validation_passed'] = str_starts_with($state, 'ok:');
+        }
+        unset($item);
+    }
+    $smarty->assign('fetchmail_validation_enabled', $validation_enabled);
+}
 $smarty->assign('items', $items);
 $smarty->assign('id_field', $handler->getId_field());
 $smarty->assign('formconf', $formconf);

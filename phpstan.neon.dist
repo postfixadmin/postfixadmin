@@ -1,0 +1,4 @@
+parameters:
+    scanFiles:
+        - ADDITIONS/fetchmail-check.php
+        - ADDITIONS/fetchmail-runtime.php
