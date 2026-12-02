@@ -33,7 +33,7 @@ final class FetchmailPhpRunnerTest extends TestCase
                 (2, 1, '2000-01-01', 10, 'pending:fixture'),
                 (3, 0, '2000-01-01', 10, 'ok:fixture'),
                 (4, 1, datetime('now'), 10, 'ok:fixture')");
-            $settings = ['db_type' => 'SQLite', 'db_name' => $path, 'require_validation' => '1'] + \PostfixAdmin\Fetchmail\DEFAULTS;
+            $settings = ['db_type' => 'SQLite', 'db_name' => $path, 'require_validation' => 'YES'] + \PostfixAdmin\Fetchmail\DEFAULTS;
             $rules = new Rules($settings);
             self::assertSame([1], array_column($rules->due(), 'id'));
             self::assertSame([], $rules->due(id: 2));

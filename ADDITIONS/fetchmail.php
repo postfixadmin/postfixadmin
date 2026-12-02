@@ -28,7 +28,7 @@ const DEFAULTS = [
     'db_ssl_cipher' => '',
     'db_ssl_verify_server_cert' => '1',
     'db_table' => 'fetchmail',
-    'require_validation' => '0',
+    'require_validation' => 'NO',
     'run_dir' => '/var/lock/fetchmail',
     'dovecot_deliver' => '/usr/lib/dovecot/deliver',
     'fetchmail_binary' => '/usr/bin/fetchmail',
@@ -156,7 +156,7 @@ function postfixAdminDatabase(string $root): array
     $settings = [
         'db_type' => $type,
         'fetchmail_binary' => (string) ($configuration['fetchmail_binary'] ?? DEFAULTS['fetchmail_binary']),
-        'require_validation' => filter_var($configuration['fetchmail_validation_enabled'] ?? false, FILTER_VALIDATE_BOOL) ? '1' : '0',
+        'require_validation' => validationRequired($configuration['fetchmail_validation_enabled'] ?? false) ? 'YES' : 'NO',
         'db_table' => (string) ($configuration['database_prefix'] ?? '') . (string) ($mapping['fetchmail'] ?? 'fetchmail'),
     ];
     foreach ([
@@ -245,8 +245,25 @@ function loadConfig(string $path): array
     return $settings;
 }
 
+function validationRequired(mixed $value): bool
+{
+    if (is_bool($value)) {
+        return $value;
+    }
+
+    $enabled = is_string($value) && trim($value) !== ''
+        ? filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
+        : null;
+    if ($enabled === null) {
+        throw new RuntimeException('require_validation must be YES or NO');
+    }
+
+    return $enabled;
+}
+
 function validateConfig(array $settings): void
 {
+    validationRequired($settings['require_validation']);
     if (!in_array($settings['db_type'], ['Pg', 'mysql', 'SQLite'], true)) {
         throw new RuntimeException('db_type must be Pg, mysql or SQLite');
     }
@@ -403,7 +420,7 @@ final class Rules
         }
         // The identifier is validated by loadConfig. Preserve the legacy unquoted table lookup.
         $this->table = $settings['db_table'];
-        $this->requireValidation = filter_var($settings['require_validation'], FILTER_VALIDATE_BOOL);
+        $this->requireValidation = validationRequired($settings['require_validation']);
         [$this->due, $this->now] = match ($driver) {
             'pgsql' => ["active = 't' AND EXTRACT(EPOCH FROM (now() - CAST(date AS timestamptz)))", 'now()'],
             'mysql' => ['active = 1 AND unix_timestamp(now()) - unix_timestamp(date)', 'now()'],

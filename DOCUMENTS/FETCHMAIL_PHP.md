@@ -90,7 +90,7 @@ New rules and rules with changed connection settings need validation. If
 authentication is rejected during a scheduled poll, the rule is deactivated
 and needs another successful check. The PHP runner skips unvalidated rules
 when connection validation is enabled. For a standalone INI that does not read the
-PostfixAdmin configuration, set `require_validation = "1"` as well.
+PostfixAdmin configuration, set `require_validation = "YES"` as well.
 
 **View details** shows the validation diagnostic and the Fetchmail exit code
 when available. If the provider requires an app password, enter that
