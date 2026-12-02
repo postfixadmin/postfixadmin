@@ -66,7 +66,7 @@ final class FetchmailPhpRunnerTest extends TestCase
         ];
         $smarty->assign([
             'struct' => $fields, 'PALANG' => $PALANG, 'id_field' => 'id', 'items' => [$row],
-            'fetchmail_validation_enabled' => true, 'msg' => ['confirm_delete' => 'confirm_delete_fetchmail'],
+            'fetchmail_validation_enabled' => 'YES', 'msg' => ['confirm_delete' => 'confirm_delete_fetchmail'],
         ]);
         $html = $smarty->fetch('_fetchmail-list.tpl');
         self::assertStringContainsString('aria-label="Disable"', $html);

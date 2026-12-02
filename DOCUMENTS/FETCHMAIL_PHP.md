@@ -78,7 +78,7 @@ After applying the database revision that adds `fetchmail.validation_state`,
 enable the built-in connection check in the installation's `config.local.php`:
 
 ~~~php
-$CONF['fetchmail_validation_enabled'] = true;
+$CONF['fetchmail_validation_enabled'] = 'YES';
 ~~~
 
 In **Actions**, choose **Validate connection** for a saved rule. The check

@@ -552,7 +552,7 @@ $CONF['fetchmail'] = 'YES';
 // This should be set to NO, except if you *really* trust *all* your users.
 $CONF['fetchmail_extra_options'] = 'NO';
 // Enable the built-in connection check in the administration list.
-$CONF['fetchmail_validation_enabled'] = false;
+$CONF['fetchmail_validation_enabled'] = 'NO';
 $CONF['fetchmail_binary'] = '/usr/bin/fetchmail';
 
 // Header
