@@ -251,14 +251,11 @@ function validationRequired(mixed $value): bool
         return $value;
     }
 
-    $enabled = is_string($value) && trim($value) !== ''
-        ? filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
-        : null;
-    if ($enabled === null) {
-        throw new RuntimeException('require_validation must be YES or NO');
-    }
-
-    return $enabled;
+    return match (is_string($value) ? strtoupper(trim($value)) : null) {
+        'YES' => true,
+        'NO' => false,
+        default => throw new RuntimeException('require_validation must be YES or NO'),
+    };
 }
 
 function validateConfig(array $settings): void
