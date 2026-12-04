@@ -52,6 +52,15 @@ and one of :
 libdbd-pg-perl  or libdbd-mysql-perl 
 ```
 
+## openSUSE
+
+
+```bash
+  zypper install perl-Email-Sender perl-Email-Simple perl-Email-Valid perl-Try-Tiny perl-DBD-Pg perl-Email-MIME perl-Log-Log4perl perl-Log-Dispatch perl-MIME-Charset perl-MIME-EncWords perl-Net-DNS
+```
+
+For MySQL/MariaDB, use `perl-DBD-mysql` instead of `perl-DBD-Pg`.
+
 
 # Installing Virtual Vacation
 
