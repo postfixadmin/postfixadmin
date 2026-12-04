@@ -1,3 +1,14 @@
+{function name=mailbox_search_highlight}{strip}
+        {if $needle === ''}
+            {$text}
+        {else}
+            {foreach $text|split:$needle as $part}
+                {if !$part@first}<span class='searchresult'>{$needle}</span>{/if}
+                {$part}
+            {/foreach}
+        {/if}
+    {/strip}{/function}
+
 {if isset($search._)}
     {assign var="search" value=$search._}
 {else}
@@ -47,11 +58,7 @@
                     <td>{$gen_show_status_mailbox[$i]|raw}</td>
                 {/if}
                 <td>
-                    {if $search eq ""}
-                        {$item.username}
-                    {else}
-                        {$item.username|replace:$search:"<span class='searchresult'>$search</span>"}
-                    {/if}
+                    {mailbox_search_highlight text=$item.username needle=$search}
                 </td>
                 {if $display_mailbox_aliases==true}
                     <td>
@@ -63,11 +70,7 @@
                             <br/>
                         {/if}
                         {foreach from=$item.goto_other item=item2 key=j}
-                            {if $search eq ""}
-                                {$item2}
-                            {else}
-                                {$item2|replace:$search:"<span class='searchresult'>$search</span>"}
-                            {/if}
+                            {mailbox_search_highlight text=$item2 needle=$search}
                             <br/>
                         {/foreach}
                     </td>
