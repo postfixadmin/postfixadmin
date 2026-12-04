@@ -38,7 +38,6 @@ require_once($rel_path . 'common.php');
 
 $smarty = PFASmarty::getInstance();
 
-$smarty->configureTheme($rel_path);
 
 $tCode = null;
 $tUsername = null;
