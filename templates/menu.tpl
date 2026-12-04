@@ -13,7 +13,7 @@
     <span class="navbar-toggler-icon"></span>
 </button>
 <div id="navbarSupportedContent" class="collapse navbar-collapse">
-    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+    <ul class="navbar-nav w-100 mb-2 mb-xl-0">
         {* list-admin *}
         {if $authentication_has_role.global_admin}
             {strip}
@@ -95,140 +95,129 @@
                 </ul>
             </li>
         {/strip}
-        {* fetchmail *}
-        {if $CONF.fetchmail==='YES'}
-            {strip}
-                <li class="dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button"
-                        aria-haspopup="true"
-                        aria-expanded="false">{$PALANG.pMenu_fetchmail_menu} <span
-                                class="caret"></span></a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{#url_fetchmail#}">
-                                    <span class="bi bi-list-ul"
-                                            aria-hidden="true"></span> {$PALANG.pMenu_fetchmail}</a></li>
-                        <li><a class="dropdown-item" href="{#url_fetchmail_new_entry#}">
-                                        <span class="bi bi-plus-circle"
-                                            aria-hidden="true"></span> {$PALANG.pFetchmail_new_entry}</a></li>
-                    </ul>
+        <li class="nav-item dropdown">
+            <button id="pfa-tools-toggle" class="nav-link dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                    aria-expanded="false" aria-controls="pfa-tools-menu">
+                <span class="bi bi-tools" aria-hidden="true"></span> {$PALANG.pMenu_tools}
+            </button>
+            <ul id="pfa-tools-menu" class="dropdown-menu" aria-labelledby="pfa-tools-toggle">
+                {if $CONF.fetchmail==='YES'}
+                    <li>
+                        <details name="pfa-tools">
+                            <summary class="dropdown-item d-flex align-items-center gap-2">
+                                <span class="bi bi-list-ul" aria-hidden="true"></span> {$PALANG.pMenu_fetchmail_menu}
+                                <span class="ms-auto" aria-hidden="true">&gt;</span>
+                            </summary>
+                            <ul class="pfa-tools-submenu list-unstyled mb-0">
+                                <li><a class="dropdown-item" href="{#url_fetchmail#}">
+                                            <span class="bi bi-list-ul"
+                                                    aria-hidden="true"></span> {$PALANG.pMenu_fetchmail}</a></li>
+                                <li><a class="dropdown-item" href="{#url_fetchmail_new_entry#}">
+                                                <span class="bi bi-plus-circle"
+                                                    aria-hidden="true"></span> {$PALANG.pFetchmail_new_entry}</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                {/if}
+                {if $CONF.sendmail==='YES'}
+                    <li>
+                        <details name="pfa-tools">
+                            <summary class="dropdown-item d-flex align-items-center gap-2">
+                                <span class="bi bi-send" aria-hidden="true"></span> {$PALANG.pMenu_sendmail_menu}
+                                <span class="ms-auto" aria-hidden="true">&gt;</span>
+                            </summary>
+                            <ul class="pfa-tools-submenu list-unstyled mb-0">
+                                <li><a class="dropdown-item" href="{#url_sendmail#}"><span class="bi bi-send"
+                                                                                            aria-hidden="true"></span> {$PALANG.pMenu_sendmail}
+                                    </a></li>
+                                {if $authentication_has_role.global_admin || (isset($CONF.sendmail_all_admins) && $CONF.sendmail_all_admins === 'YES') }
+                                    <li>
+                                        <a class="dropdown-item" href="{#url_broadcast_message#}"><span
+                                                    class="bi bi-share"
+                                                    aria-hidden="true"></span> {$PALANG.pAdminMenu_broadcast_message}
+                                        </a>
+                                    </li>
+                                {/if}
+                            </ul>
+                        </details>
+                    </li>
+                {/if}
+                {if $CONF.dkim==='YES' && ($authentication_has_role.global_admin || (isset($CONF.dkim_all_admins) && $CONF.dkim_all_admins === 'YES'))}
+                    <li>
+                        <details name="pfa-tools">
+                            <summary class="dropdown-item d-flex align-items-center gap-2">
+                                <span class="bi bi-patch-check" aria-hidden="true"></span> {$PALANG.pMenu_dkim_menu}
+                                <span class="ms-auto" aria-hidden="true">&gt;</span>
+                            </summary>
+                            <ul class="pfa-tools-submenu list-unstyled mb-0">
+                                <li><a class="dropdown-item" href="{#url_dkim#}"><span class="bi bi-patch-check"
+                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_dkim}
+                                    </a>
+                                </li>
+                                <li><a class="dropdown-item" href="{#url_dkim_signing#}"><span class="bi bi-list"
+                                                                                                aria-hidden="true"></span> {$PALANG.pMenu_dkim_signing}
+                                    </a></li>
+                                <li><a class="dropdown-item" href="{#url_dkim_newkey#}"><span class="bi bi-plus"
+                                                                                                aria-hidden="true"></span> {$PALANG.pDkim_new_key}
+                                    </a></li>
+                                <li><a class="dropdown-item" href="{#url_dkim_newsign#}"><span class="bi bi-plus"
+                                                                                                aria-hidden="true"></span> {$PALANG.pDkim_new_sign}
+                                    </a></li>
+                            </ul>
+                        </details>
+                    </li>
+                {/if}
+                <li>
+                    <details name="pfa-tools">
+                        <summary class="dropdown-item d-flex align-items-center gap-2">
+                            <span class="bi bi-lock" aria-hidden="true"></span> {$PALANG.pMenu_security}
+                            <span class="ms-auto" aria-hidden="true">&gt;</span>
+                        </summary>
+                        <ul class="pfa-tools-submenu list-unstyled mb-0">
+                            <li><a class="dropdown-item" href="{#url_password#}"><span class="bi bi-lock" aria-hidden="true"></span> {$PALANG.pMenu_password}</a></li>
+                            {if $CONF.totp==='YES'}
+                                <li><a class="dropdown-item" href="{#url_totp#}"><span class="bi bi-lock"
+                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_totp}
+                                    </a>
+                                </li>
+                                <li><a class="dropdown-item" href="{#url_totp_exceptions#}"><span class="bi bi-lock"
+                                                                                                    aria-hidden="true"></span> {$PALANG.pMenu_totp_exceptions}
+                                    </a></li>
+                                {if $CONF.app_passwords==='YES'}
+                                <li><a class="dropdown-item" href="{#url_app_passwords#}"><span class="bi bi-lock"
+                                                                                                aria-hidden="true"></span> {$PALANG.pMenu_app_passwords}
+                                    </a></li>
+                                {/if}
+                            {/if}
+                        </ul>
+                    </details>
                 </li>
-            {/strip}
-        {/if}
-        {* sendmail *}
-        {if $CONF.sendmail==='YES'}
-            {strip}
-                <li class="dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button"
-                        aria-haspopup="true"
-                        aria-expanded="false"><span class="bi bi-send"
-                                                    aria-hidden="true"></span> {$PALANG.pMenu_sendmail_menu}
-                        <span
-                                class="caret"></span></a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{#url_sendmail#}"><span class="bi bi-send"
-                                                                                    aria-hidden="true"></span> {$PALANG.pMenu_sendmail}
-                            </a></li>
-                        {if $authentication_has_role.global_admin || (isset($CONF.sendmail_all_admins) && $CONF.sendmail_all_admins === 'YES') }
-                            <li>
-                                <a class="dropdown-item" href="{#url_broadcast_message#}"><span
-                                            class="bi bi-share"
-                                            aria-hidden="true"></span> {$PALANG.pAdminMenu_broadcast_message}
-                                </a>
-                            </li>
-                        {/if}
-                    </ul>
-                </li>
-            {/strip}
-        {/if}
-        {* dkim *}
-        {if $CONF.dkim==='YES' && (
-        $authentication_has_role.global_admin ||
-        (isset($CONF.dkim_all_admins) && $CONF.dkim_all_admins === 'YES') )
-        }
-            {strip}
-                <li class="dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button"
-                        aria-haspopup="true"
-                        aria-expanded="false"><span
-                                class="bi bi-patch-check"
-                                aria-hidden="true"></span> {$PALANG.pMenu_dkim_menu} <span
-                                class="caret"></span></a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{#url_dkim#}"><span class="bi bi-patch-check"
-                                                                                aria-hidden="true"></span> {$PALANG.pMenu_dkim}
-                            </a>
-                        </li>
-                        <li><a class="dropdown-item" href="{#url_dkim_signing#}"><span class="bi bi-list"
-                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_dkim_signing}
-                            </a></li>
-                        <li><a class="dropdown-item" href="{#url_dkim_newkey#}"><span class="bi bi-plus"
-                                                                                        aria-hidden="true"></span> {$PALANG.pDkim_new_key}
-                            </a></li>
-                        <li><a class="dropdown-item" href="{#url_dkim_newsign#}"><span class="bi bi-plus"
-                                                                                        aria-hidden="true"></span> {$PALANG.pDkim_new_sign}
-                            </a></li>
-                    </ul>
-                </li>
-            {/strip}
-        {/if}
-        {* TOTP *}
-        {if $CONF.totp==='YES'}
-            {strip}
-                <li class="dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" role="button"
-                        aria-haspopup="true"
-                        aria-expanded="false"><span class="bi bi-lock"
-                                                    aria-hidden="true"></span> {$PALANG.pMenu_security}
-                        <span
-                                class="caret"></span></a>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="{#url_password#}"><span class="bi bi-lock"
-                                                                                    aria-hidden="true"></span> {$PALANG.pMenu_password}
-                            </a></li>
-                        <li><a class="dropdown-item" href="{#url_totp#}"><span class="bi bi-lock"
-                                                                                aria-hidden="true"></span> {$PALANG.pMenu_totp}
-                            </a>
-                        </li>
-                        <li><a class="dropdown-item" href="{#url_totp_exceptions#}"><span class="bi bi-lock"
-                                                                                            aria-hidden="true"></span> {$PALANG.pMenu_totp_exceptions}
-                            </a></li>
-                        {if $CONF.app_passwords==='YES'}
-                        <li><a class="dropdown-item" href="{#url_app_passwords#}"><span class="bi bi-lock"
-                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_app_passwords}
-                            </a></li>
-                        {/if}
-                    </ul>
-                </li>
-            {/strip}
-        {else}
-            {* password *}
-            <li><a class="nav-link" type="button" href="{#url_password#}">
-                    <span class="bi bi-lock" aria-hidden="true"></span>
-                    {$PALANG.pMenu_password}</a></li>
-        {/if}
-        {* update check *}
-        {if $authentication_has_role.global_admin}
-            <li><a class="nav-link" type="button"
-                    href="{#url_update_check#}">
-                    <span class="bi bi-arrow-repeat" aria-hidden="true"></span>
-                    {$PALANG.pUpdate_title}</a></li>
-        {/if}
-        {* backup *}
-        {if $authentication_has_role.global_admin && $CONF.database_type!=='pgsql' && $CONF.backup === 'YES'}
-            <li><a class="nav-link" type="button"
-                    href="{#url_backup#}">
-                    <span class="bi bi-list" aria-hidden="true"></span>
-                    {$PALANG.pAdminMenu_backup}</a></li>
-        {/if}
-        {* viewlog *}
-        {if $CONF.logging==='YES'}
-            <li><a class="nav-link" type="button"
-                    href="{#url_viewlog#}">
-                    <span class="bi bi-file-text	" aria-hidden="true"></span>
-                    {$PALANG.pMenu_viewlog}</a></li>
-        {/if}
+                {if $authentication_has_role.global_admin || $CONF.logging==='YES'}
+                    <li>
+                        <details name="pfa-tools">
+                            <summary class="dropdown-item d-flex align-items-center gap-2">
+                                <span class="bi bi-gear" aria-hidden="true"></span> {$PALANG.pMenu_maintenance}
+                                <span class="ms-auto" aria-hidden="true">&gt;</span>
+                            </summary>
+                            <ul class="pfa-tools-submenu list-unstyled mb-0">
+                                {if $CONF.logging==='YES'}
+                                    <li><a class="dropdown-item" href="{#url_viewlog#}"><span class="bi bi-file-text" aria-hidden="true"></span> {$PALANG.pMenu_viewlog}</a></li>
+                                {/if}
+                                {if $authentication_has_role.global_admin && $CONF.database_type!=='pgsql' && $CONF.backup === 'YES'}
+                                    <li><a class="dropdown-item" href="{#url_backup#}"><span class="bi bi-list" aria-hidden="true"></span> {$PALANG.pAdminMenu_backup}</a></li>
+                                {/if}
+                                {if $authentication_has_role.global_admin}
+                                    <li><a class="dropdown-item" href="{#url_update_check#}"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> {$PALANG.pUpdate_title}</a></li>
+                                {/if}
+                            </ul>
+                        </details>
+                    </li>
+                {/if}
+            </ul>
+        </li>
         {* logout *}
-        <li><a class="nav-link" type="button"
+        <li class="ms-xl-auto"><a class="nav-link" type="button"
                 href="{#url_logout#}">
                 <span class="bi bi-box-arrow-right" aria-hidden="true"></span>
                 {$PALANG.pMenu_logout}</a></li>
