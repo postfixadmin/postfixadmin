@@ -10,11 +10,8 @@ set_exception_handler(function ($exception) {
         // Apache replaces the status line with "500 Internal Server Error".
         // Always HTTP/1.1: mod_php only applies a status line starting with "HTTP/1.".
         header('HTTP/1.1 419 Page Expired', true, 419);
-        // pages under users/ need '../' to reach css/images etc.
-        $relPath = basename(dirname($_SERVER['SCRIPT_NAME'] ?? '')) === 'users' ? '../' : '';
-
         $smarty = PFASmarty::getInstance();
-        $smarty->configureTheme($relPath);
+        $smarty->configureTheme();
         $smarty->assign('title', Config::lang('session_expired_title'));
         $smarty->assign('message', Config::lang('session_expired_message'));
         $smarty->assign('button', Config::lang('session_expired_button'));

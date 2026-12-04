@@ -30,7 +30,6 @@
 require_once(__DIR__ . '/../common.php');
 
 $smarty = PFASmarty::getInstance();
-$smarty->configureTheme($smarty->getRelPath());
 
 $username = authentication_get_username();
 list($_, $domain) = explode('@', $username);

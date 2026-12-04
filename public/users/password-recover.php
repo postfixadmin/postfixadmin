@@ -37,7 +37,6 @@ if (preg_match('/\/users\//', $_SERVER['REQUEST_URI'])) {
 require_once($rel_path . 'common.php');
 
 $smarty = PFASmarty::getInstance();
-$smarty->configureTheme($rel_path);
 
 if ($context === 'admin' && !Config::read('forgotten_admin_password_reset') ||
     $context === 'users' && (!Config::read('forgotten_user_password_reset') || Config::read('mailbox_postpassword_script'))) {
