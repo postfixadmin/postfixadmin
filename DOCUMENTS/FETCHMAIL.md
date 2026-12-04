@@ -42,6 +42,13 @@ trust all users who can edit fetchmail entries.
   # or libdbd-mysql-perl instead of libdbd-pg-perl
   ```
 
+  On openSUSE:
+
+  ```sh
+  zypper install fetchmail perl-DBI perl-DBD-Pg perl-LockFile-Simple
+  # or perl-DBD-mysql instead of perl-DBD-Pg
+  ```
+
 ## Configuration
 
 Settings are read from `/etc/mail/postfixadmin/fetchmail.conf` if that file

@@ -105,7 +105,7 @@
                 const scheduleClose = () => {
                     cancelClose();
                     closeTimer = window.setTimeout(() => {
-                        if (!keyboardActive && !menu.contains(document.activeElement)) {
+                        if (!keyboardActive && !dropdown.matches(':hover') && !menu.contains(document.activeElement)) {
                             instance.hide();
                         }
                     }, 200);
@@ -130,6 +130,35 @@
                         focused?.focus({preventScroll: true});
                     }
                 });
+                menu.addEventListener('pointerenter', cancelClose);
+
+                menu.querySelectorAll('details[name="pfa-tools"]').forEach((section) => {
+                    const summary = section.querySelector('summary');
+                    const submenu = section.querySelector('.pfa-tools-submenu');
+                    let openTimer;
+                    const cancelOpen = () => window.clearTimeout(openTimer);
+
+                    summary.addEventListener('pointerenter', (event) => {
+                        if (event.pointerType === 'mouse' && getComputedStyle(toggler).display === 'none' && !section.open) {
+                            openTimer = window.setTimeout(() => {
+                                section.open = true;
+                            }, 220);
+                        }
+                    });
+                    summary.addEventListener('pointerleave', cancelOpen);
+                    summary.addEventListener('click', cancelOpen);
+                    section.addEventListener('toggle', () => {
+                        submenu.classList.remove('pfa-tools-submenu-start');
+                        if (section.open && getComputedStyle(toggler).display === 'none') {
+                            const panel = submenu.getBoundingClientRect();
+                            const group = section.getBoundingClientRect();
+                            if (panel.right > document.documentElement.clientWidth && group.left >= panel.width) {
+                                submenu.classList.add('pfa-tools-submenu-start');
+                            }
+                        }
+                    });
+                });
+
                 dropdown.addEventListener('pointerleave', (event) => {
                     if (event.pointerType === 'mouse') {
                         scheduleClose();
