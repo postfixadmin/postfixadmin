@@ -9,6 +9,7 @@
 Changes in 'master' (not in a release yet) (20XX/XX/XX)
 --------------------------
 
+   - Restore line breaks in localized delete confirmation dialogs.
    - Remove the unused bundled jQuery 3.7.0 file.
    - Style the expired-session page to match the application theme.
    - Group secondary administration actions under Tools to keep the top navigation compact.
