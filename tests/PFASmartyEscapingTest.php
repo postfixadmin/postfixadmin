@@ -63,6 +63,31 @@ class PFASmartyEscapingTest extends TestCase
         self::assertSame($expected, $this->render($template));
     }
 
+    public static function highlights(): array
+    {
+        return [
+            'no search term just escapes' => ['<b>a@x</b>', '', '&lt;b&gt;a@x&lt;/b&gt;'],
+            'matches are wrapped, case-insensitively, keeping the original case' => [
+                'Bob@example.com, bob@b.test', 'BOB',
+                '<mark class="searchresult">Bob</mark>@example.com, <mark class="searchresult">bob</mark>@b.test',
+            ],
+            'text and search term are both escaped' => [
+                '<i>&a</i>', '<i>', '<mark class="searchresult">&lt;i&gt;</mark>&amp;a&lt;/i&gt;',
+            ],
+            'search term is not treated as a regex' => ['a.b axb', '.', 'a<mark class="searchresult">.</mark>b axb'],
+            'no match' => ['a@x', 'zz', 'a@x'],
+        ];
+    }
+
+    #[DataProvider('highlights')]
+    public function testHighlightModifier(string $text, string $search, string $expected): void
+    {
+        $smarty = PFASmarty::getInstance();
+        $smarty->assign('t', $text);
+        $smarty->assign('s', $search);
+        self::assertSame($expected, $this->render('{$t|highlight:$s}'));
+    }
+
     public function testRequestSuperglobalsAreEscaped(): void
     {
         $_GET['escaping_test'] = '"><script>alert(1)</script>';
