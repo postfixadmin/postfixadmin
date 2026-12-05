@@ -63,6 +63,13 @@
                                                                                         aria-hidden="true"></span> {$PALANG.pAdminMenu_create_domain}
                             </a></li>
                     {/if}
+                    {if $boolconf_alias_domain}
+                        <li>
+                            <a class="dropdown-item" href="{#url_create_alias_domain#}{$url_domain}">
+                                    <span class="bi bi-plus-circle"
+                                            aria-hidden="true"></span> {$PALANG.add_alias_domain}</a>
+                        </li>
+                    {/if}
                 </ul>
             </li>
         {/strip}
@@ -85,24 +92,21 @@
                     <li><a class="dropdown-item" href="{#url_create_alias#}{$url_domain}"><span
                                     class="bi bi-plus-circle"
                                     aria-hidden="true"></span> {$PALANG.add_alias}</a></li>
-                    {if $boolconf_alias_domain}
-                        <li>
-                            <a class="dropdown-item" href="{#url_create_alias_domain#}{$url_domain}">
-                                    <span class="bi bi-plus-circle"
-                                            aria-hidden="true"></span> {$PALANG.add_alias_domain}</a>
-                        </li>
-                    {/if}
                 </ul>
             </li>
         {/strip}
+        {if $CONF.fetchmail === 'YES' || $CONF.sendmail === 'YES' || $CONF.logging === 'YES' || $authentication_has_role.global_admin
+            || ($CONF.dkim === 'YES' && ($CONF.dkim_all_admins|default:'NO') === 'YES')}
+        {assign var="flatTools" value=(isset($CONF.admin_tools_menu) && $CONF.admin_tools_menu === 'flat')}
         <li class="nav-item dropdown">
             <button id="pfa-tools-toggle" class="nav-link dropdown-toggle" type="button"
-                    data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                    data-bs-toggle="dropdown" {if !$flatTools}data-bs-auto-close="outside"{/if}
                     aria-expanded="false" aria-controls="pfa-tools-menu">
                 <span class="bi bi-tools" aria-hidden="true"></span> {$PALANG.pMenu_tools}
             </button>
             <ul id="pfa-tools-menu" class="dropdown-menu" aria-labelledby="pfa-tools-toggle">
                 {if $CONF.fetchmail==='YES'}
+                    {if !$flatTools}
                     <li>
                         <details name="pfa-tools">
                             <summary class="dropdown-item d-flex align-items-center gap-2">
@@ -110,17 +114,21 @@
                                 <span class="ms-auto" aria-hidden="true">&gt;</span>
                             </summary>
                             <ul class="pfa-tools-submenu list-unstyled mb-0">
+                    {/if}
                                 <li><a class="dropdown-item" href="{#url_fetchmail#}">
                                             <span class="bi bi-list-ul"
                                                     aria-hidden="true"></span> {$PALANG.pMenu_fetchmail}</a></li>
                                 <li><a class="dropdown-item" href="{#url_fetchmail_new_entry#}">
                                                 <span class="bi bi-plus-circle"
                                                     aria-hidden="true"></span> {$PALANG.pFetchmail_new_entry}</a></li>
+                    {if !$flatTools}
                             </ul>
                         </details>
                     </li>
+                    {/if}
                 {/if}
                 {if $CONF.sendmail==='YES'}
+                    {if !$flatTools}
                     <li>
                         <details name="pfa-tools">
                             <summary class="dropdown-item d-flex align-items-center gap-2">
@@ -128,6 +136,7 @@
                                 <span class="ms-auto" aria-hidden="true">&gt;</span>
                             </summary>
                             <ul class="pfa-tools-submenu list-unstyled mb-0">
+                    {/if}
                                 <li><a class="dropdown-item" href="{#url_sendmail#}"><span class="bi bi-send"
                                                                                             aria-hidden="true"></span> {$PALANG.pMenu_sendmail}
                                     </a></li>
@@ -139,11 +148,14 @@
                                         </a>
                                     </li>
                                 {/if}
+                    {if !$flatTools}
                             </ul>
                         </details>
                     </li>
+                    {/if}
                 {/if}
                 {if $CONF.dkim==='YES' && ($authentication_has_role.global_admin || (isset($CONF.dkim_all_admins) && $CONF.dkim_all_admins === 'YES'))}
+                    {if !$flatTools}
                     <li>
                         <details name="pfa-tools">
                             <summary class="dropdown-item d-flex align-items-center gap-2">
@@ -151,6 +163,10 @@
                                 <span class="ms-auto" aria-hidden="true">&gt;</span>
                             </summary>
                             <ul class="pfa-tools-submenu list-unstyled mb-0">
+                    {else}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><span class="dropdown-header">{$PALANG.pMenu_dkim_menu}</span></li>
+                    {/if}
                                 <li><a class="dropdown-item" href="{#url_dkim#}"><span class="bi bi-patch-check"
                                                                                         aria-hidden="true"></span> {$PALANG.pMenu_dkim}
                                     </a>
@@ -164,36 +180,14 @@
                                 <li><a class="dropdown-item" href="{#url_dkim_newsign#}"><span class="bi bi-plus"
                                                                                                 aria-hidden="true"></span> {$PALANG.pDkim_new_sign}
                                     </a></li>
+                    {if !$flatTools}
                             </ul>
                         </details>
                     </li>
+                    {/if}
                 {/if}
-                <li>
-                    <details name="pfa-tools">
-                        <summary class="dropdown-item d-flex align-items-center gap-2">
-                            <span class="bi bi-lock" aria-hidden="true"></span> {$PALANG.pMenu_security}
-                            <span class="ms-auto" aria-hidden="true">&gt;</span>
-                        </summary>
-                        <ul class="pfa-tools-submenu list-unstyled mb-0">
-                            <li><a class="dropdown-item" href="{#url_password#}"><span class="bi bi-lock" aria-hidden="true"></span> {$PALANG.pMenu_password}</a></li>
-                            {if $CONF.totp==='YES'}
-                                <li><a class="dropdown-item" href="{#url_totp#}"><span class="bi bi-lock"
-                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_totp}
-                                    </a>
-                                </li>
-                                <li><a class="dropdown-item" href="{#url_totp_exceptions#}"><span class="bi bi-lock"
-                                                                                                    aria-hidden="true"></span> {$PALANG.pMenu_totp_exceptions}
-                                    </a></li>
-                                {if $CONF.app_passwords==='YES'}
-                                <li><a class="dropdown-item" href="{#url_app_passwords#}"><span class="bi bi-lock"
-                                                                                                aria-hidden="true"></span> {$PALANG.pMenu_app_passwords}
-                                    </a></li>
-                                {/if}
-                            {/if}
-                        </ul>
-                    </details>
-                </li>
                 {if $authentication_has_role.global_admin || $CONF.logging==='YES'}
+                    {if !$flatTools}
                     <li>
                         <details name="pfa-tools">
                             <summary class="dropdown-item d-flex align-items-center gap-2">
@@ -201,6 +195,10 @@
                                 <span class="ms-auto" aria-hidden="true">&gt;</span>
                             </summary>
                             <ul class="pfa-tools-submenu list-unstyled mb-0">
+                    {else}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><span class="dropdown-header">{$PALANG.pMenu_maintenance}</span></li>
+                    {/if}
                                 {if $CONF.logging==='YES'}
                                     <li><a class="dropdown-item" href="{#url_viewlog#}"><span class="bi bi-file-text" aria-hidden="true"></span> {$PALANG.pMenu_viewlog}</a></li>
                                 {/if}
@@ -210,17 +208,43 @@
                                 {if $authentication_has_role.global_admin}
                                     <li><a class="dropdown-item" href="{#url_update_check#}"><span class="bi bi-arrow-repeat" aria-hidden="true"></span> {$PALANG.pUpdate_title}</a></li>
                                 {/if}
+                    {if !$flatTools}
                             </ul>
                         </details>
                     </li>
+                    {/if}
                 {/if}
             </ul>
         </li>
-        {* logout *}
-        <li class="ms-xl-auto"><a class="nav-link" type="button"
-                href="{#url_logout#}">
-                <span class="bi bi-box-arrow-right" aria-hidden="true"></span>
-                {$PALANG.pMenu_logout}</a></li>
+        {/if}
+        <li class="nav-item dropdown ms-xl-auto">
+            <button id="pfa-account-toggle" class="nav-link dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false" aria-controls="pfa-account-menu">
+                <span class="bi bi-person-circle" aria-hidden="true"></span>
+                {$smarty.session.sessid.username|default:$PALANG.pMenu_security}
+            </button>
+            <ul id="pfa-account-menu" class="dropdown-menu dropdown-menu-end" aria-labelledby="pfa-account-toggle">
+                <li><a class="dropdown-item" href="{#url_password#}"><span class="bi bi-lock" aria-hidden="true"></span> {$PALANG.pMenu_password}</a></li>
+                {if $CONF.totp==='YES'}
+                    <li><a class="dropdown-item" href="{#url_totp#}"><span class="bi bi-lock"
+                                                                            aria-hidden="true"></span> {$PALANG.pMenu_totp}
+                        </a>
+                    </li>
+                    <li><a class="dropdown-item" href="{#url_totp_exceptions#}"><span class="bi bi-lock"
+                                                                                        aria-hidden="true"></span> {$PALANG.pMenu_totp_exceptions}
+                        </a></li>
+                    {if $CONF.app_passwords==='YES'}
+                    <li><a class="dropdown-item" href="{#url_app_passwords#}"><span class="bi bi-lock"
+                                                                                    aria-hidden="true"></span> {$PALANG.pMenu_app_passwords}
+                        </a></li>
+                    {/if}
+                {/if}
+                <li><hr class="dropdown-divider"></li>
+                <li><a class="dropdown-item" href="{#url_logout#}">
+                    <span class="bi bi-box-arrow-right" aria-hidden="true"></span> {$PALANG.pMenu_logout}
+                </a></li>
+            </ul>
+        </li>
     </ul>
 </div><!--/.nav-collapse -->
 <!-- darkmode switch -->

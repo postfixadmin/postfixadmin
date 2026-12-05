@@ -49,6 +49,9 @@ $CONF['setup_password'] = 'changeme';
 // Language files are located in './languages', change as required..
 $CONF['default_language'] = 'en';
 
+// Admin Tools navigation: 'nested' for submenus, 'flat' for a single list.
+$CONF['admin_tools_menu'] = 'nested';
+
 // Hook to override or add translations in $PALANG
 // Set to the function name you want to use as hook function (see language_hook example function below)
 $CONF['language_hook'] = '';

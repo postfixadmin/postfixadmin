@@ -9,6 +9,8 @@
 Changes in 'master' (not in a release yet) (20XX/XX/XX)
 --------------------------
 
+   - Add a flat Tools menu option and group admin security and logout in an account menu.
+
    - Remove the unused bundled jQuery 3.7.0 file.
    - Style the expired-session page to match the application theme.
    - Group secondary administration actions under Tools to keep the top navigation compact.
