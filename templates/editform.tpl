@@ -7,15 +7,25 @@
 
             {CSRF_Token}
 
-            {foreach key=key item=field from=$struct}
+            {if !isset($field_groups)}{assign var=field_groups value=['general' => $struct]}{/if}
+            {foreach $field_groups as $group => $fields}
+                {if !$fields}{continue}{/if}
+                {if $group == 'connection'}
+                    <fieldset class="mb-3" data-fetchmail-connection>
+                        <legend class="h6 mb-2">{$PALANG.pFetchmail_connection}</legend>
+                        <div class="row g-2">
+                {elseif $table == 'fetchmail'}
+                    <div class="row g-2 mb-3">
+                {/if}
+            {foreach key=key item=field from=$fields}
                 {if $field.display_in_form == 1}
 
                     {if $table == 'foo' && $key == 'bar'}
                         <div class="mb-3">Special handling (complete table row) for {$table} / {$key}</div>
                     {else}
-                        <div class="mb-3 {if $fielderror.{$key}}is-invalid{/if}">
-                            <label class="col-md-4" for="{$key}">{$field.label}</label>
-                            <div class="col-md-6 col-sm-8">
+                        <div class="{if $table == 'fetchmail'}col-12{if $key != 'mailbox' && $key != 'src_server'} col-sm-6 col-md-4{/if}{else}mb-3{/if} {if $fielderror.{$key}}is-invalid{/if}">
+                            <label class="{if $table == 'fetchmail'}form-label mb-1{else}col-md-4{/if}" for="{$key}">{$field.label}</label>
+                            <div{if $table != 'fetchmail'} class="col-md-6 col-sm-8"{/if}>
                                 {if $field.editable == 0}
                                     {if $field.type == 'totp'}
                                         {include file="_totp-action.tpl" has_totp=$value_{$key}}
@@ -41,6 +51,7 @@
                                     {elseif $field.type == 'bool'}
                                         <div class="checkbox"><label>
                                                 <input type="checkbox" value='1'
+                                                       {if $table == 'fetchmail'}id="{$key}" class="form-check-input"{/if}
                                                        name="value[{$key}]"{if {$value_{$key}} == 1} checked="checked"{/if}/>
                                             </label></div>
                                     {elseif $field.type == 'enum'}
@@ -78,7 +89,7 @@
                                             {/foreach}
                                         </ul>
                                     {elseif $field.type == 'pass' || $field.type == 'b64p'}
-                                        <input class="form-control" type="password" name="value[{$key}]"
+                                        <input class="form-control" type="password" name="value[{$key}]" {if $table == 'fetchmail'}id="{$key}" autocomplete="new-password"{/if}
                                                {if $key == 'password' || $key == 'password2'}autocomplete="new-password"{/if}/>
                                     {elseif $field.type == 'txtl'}
                                         <textarea class="form-control" rows="10" cols="35"
@@ -88,6 +99,9 @@
                                                   name="value[{$key}]">{$value_{$key}}</textarea>
                                     {else}
                                         <input class="form-control" type="text" name="value[{$key}]"
+                                               {if $table == 'fetchmail'}id="{$key}"{/if}
+                                               {if $table == 'fetchmail' && $key == 'src_folder' && $field.type == 'text'}placeholder="{$PALANG.pFetchmail_folder_example}" aria-describedby="fetchmail-folder-help"{/if}
+                                               {if $group == 'connection' && $key == 'src_port' && $field.type == 'num'}inputmode="numeric" aria-describedby="fetchmail-port-help"{/if}
                                                value="{$value_{$key}}"/>
                                     {/if}
                                 {/if}
@@ -110,10 +124,13 @@
                                         </span>
                                     {/if}
                                 {else}
+                                    {if $table == 'fetchmail' && $key == 'src_folder' && $field.type == 'text'}
+                                        <div class="form-text" id="fetchmail-folder-help">{$PALANG.pFetchmail_folder_help}</div>
+                                    {/if}
                                     {if $fielderror.{$key}}
-                                        <span class="form-text text-danger">{$fielderror.{$key}}</span>
-                                    {else}
-                                        <span class="form-text">{$field.desc}</span>
+                                        <span class="form-text text-danger"{if $group == 'connection' && $key == 'src_port'} id="fetchmail-port-help"{/if}>{$fielderror.{$key}}</span>
+                                    {elseif $table != 'fetchmail' || $key != 'src_folder' || $field.desc != $PALANG.pFetchmail_desc_src_folder}
+                                        <span class="form-text"{if $group == 'connection' && $key == 'src_port'} id="fetchmail-port-help"{/if}>{$field.desc}{if $group == 'connection' && $key == 'src_port'}<span data-fetchmail-default-port></span>{/if}</span>
                                     {/if}
                                 {/if}
                             </div>
@@ -121,6 +138,9 @@
                     {/if}
 
                 {/if}
+            {/foreach}
+                {if $table == 'fetchmail'}</div>{/if}
+                {if $group == 'connection'}</fieldset>{/if}
             {/foreach}
 
         </div>
@@ -145,6 +165,29 @@
         <input type="hidden" name="domain" value="{$value_domain}"/>
         {CSRF_Token}
     </form>
+{/if}
+
+{if $table == 'fetchmail' && $field_groups.connection}
+    <script>
+        (() => {
+            const connection = document.querySelector('[data-fetchmail-connection]');
+            const protocol = connection.querySelector('[name="value[protocol]"]');
+            const ssl = connection.querySelector('[name="value[usessl]"][type="checkbox"]');
+            const hint = connection.querySelector('[data-fetchmail-default-port]');
+            if (!protocol || !ssl || !hint) {
+                return;
+            }
+
+            const update = () => {
+                const defaults = { POP3: [110, 995], IMAP: [143, 993] };
+                const port = defaults[protocol.value.toUpperCase()]?.[ssl.checked ? 1 : 0];
+                hint.textContent = port ? ' (0 → ' + port + ')' : '';
+            };
+            protocol.addEventListener('change', update);
+            ssl.addEventListener('change', update);
+            update();
+        })();
+    </script>
 {/if}
 
 <script type="text/javascript">
