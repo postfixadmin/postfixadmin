@@ -167,3 +167,38 @@ div#login{ max-width: 35em; }
   border-color: #0d6efd;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, .075), 0 0 .5rem rgba(13, 110, 253, .6);
 }
+
+/* Keep Tools groups inline when the navbar is collapsed. */
+.pfa-tools-submenu {
+  padding-inline-start: 1rem;
+}
+
+@media (min-width: 1200px) {
+  #pfa-tools-menu details {
+    position: relative;
+  }
+
+  .pfa-tools-submenu {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 100%;
+    inline-size: max-content;
+    min-inline-size: 13rem;
+    max-inline-size: 24rem;
+    padding: var(--bs-dropdown-padding-y) 0;
+    background: var(--bs-dropdown-bg);
+    border: var(--bs-dropdown-border-width) solid var(--bs-dropdown-border-color);
+    border-radius: var(--bs-dropdown-border-radius);
+    box-shadow: var(--bs-box-shadow);
+  }
+
+  .pfa-tools-submenu .dropdown-item {
+    white-space: normal;
+  }
+
+  .pfa-tools-submenu-start {
+    right: 100%;
+    left: auto;
+  }
+}
