@@ -202,3 +202,9 @@ div#login{ max-width: 35em; }
     left: auto;
   }
 }
+
+/* search term highlighting in the virtual list ({$x|highlight:$search}); colours come from
+   Bootstrap's <mark> styling, which follows the light/dark theme */
+mark.searchresult {
+  padding: 0;
+}
