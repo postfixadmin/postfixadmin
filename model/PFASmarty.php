@@ -91,12 +91,9 @@ class PFASmarty
         return '../';
     }
 
-    /**
-     * @param string|null $rel_path Explicit asset path override, or null to detect it from the request.
-     */
-    public function configureTheme(?string $rel_path = null)
+    public function configureTheme()
     {
-        $rel_path ??= $this->getRelPath();
+        $rel_path = $this->getRelPath();
         $CONF = Config::getInstance()->getAll();
 
         // see: https://github.com/postfixadmin/postfixadmin/issues/410
