@@ -20,6 +20,7 @@ if ($status === null) {
     http_response_code(403);
     exit;
 }
+require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
 $message = Config::lang(\PostfixAdmin\Fetchmail\validationLabel($status));
 if ($status === 'ok') {
     flash_info($message);
