@@ -73,6 +73,8 @@ $PALANG['pMenu_sendmail_menu'] = '발송';
 $PALANG['pMenu_dkim'] = '도메인 키';
 $PALANG['pMenu_dkim_menu'] = 'DKIM';
 $PALANG['pMenu_dkim_signing'] = '서명 서식 테이블';
+$PALANG['pMenu_tools'] = 'Tools'; # XXX
+$PALANG['pMenu_maintenance'] = 'Maintenance'; # XXX
 $PALANG['pMenu_security'] = '보안';
 $PALANG['pMenu_password'] = '비밀번호';
 $PALANG['pMenu_totp'] = 'TOTP';
@@ -651,8 +653,8 @@ $PALANG['pUpdate_changelog'] = '변경 내역';
 $PALANG['pUpdate_fetch_error'] = 'cURL 및 allow_url_fopen을 사용할 수 없어 업데이트를 확인할 수 없습니다.';
 $PALANG['pUpdate_network_error'] = 'GitHub에서 릴리스 정보를 가져오지 못했습니다. 서버가 api.github.com에 접속할 수 있는지 확인하세요.';
 
-$PALANG['session_expired_title'] = '세션 만료됨';
-$PALANG['session_expired_message'] = '페이지 토큰이 더 이상 유효하지 않습니다. 이전 페이지로 돌아가 다시 시도해 주세요.';
+$PALANG['session_expired_title'] = '페이지 만료됨';
+$PALANG['session_expired_message'] = '계속하기를 누른 후 다시 시도해 주세요.';
 $PALANG['session_expired_button'] = '계속하기';
 
 $PALANG['pTOTP_enabled'] = 'TOTP is enabled.'; # XXX
