@@ -18,7 +18,7 @@
                     <h3>{$PALANG.domain}</h3>
                     <ul>
                         {foreach from=$domains item=row}
-                            <li><a href="list-virtual.php?domain={$row['domain']|escape:url}">{$row['domain']}</a></li>
+                            <li><a href="list-virtual.php?domain={$row['domain']|escape:url}">{$row['domain']|highlight:$q}</a></li>
                         {/foreach}
                     </ul>
                 {/if}
@@ -28,7 +28,7 @@
                     <ul>
                         {foreach from=$mailboxes item=row}
                             <li>
-                                <a href="edit.php?table=mailbox&edit={$row['username']|escape:url}">{$row['username']}</a>
+                                <a href="edit.php?table=mailbox&edit={$row['username']|escape:url}">{$row['username']|highlight:$q}</a>
                             </li>
                         {/foreach}
                     </ul>
@@ -38,7 +38,7 @@
                     <h3>{$PALANG.aliases}</h3>
                     <ul>
                         {foreach from=$aliases item=row}
-                            <li><a href="edit.php?table=alias&edit={$row['address']|escape:url}">{$row['address']}</a>
+                            <li><a href="edit.php?table=alias&edit={$row['address']|escape:url}">{$row['address']|highlight:$q}</a>
                             </li>
                         {/foreach}
                     </ul>

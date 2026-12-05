@@ -1,14 +1,3 @@
-{function name=mailbox_search_highlight}{strip}
-        {if $needle === ''}
-            {$text}
-        {else}
-            {foreach $text|split:$needle as $part}
-                {if !$part@first}<span class='searchresult'>{$needle}</span>{/if}
-                {$part}
-            {/foreach}
-        {/if}
-    {/strip}{/function}
-
 {if isset($search._)}
     {assign var="search" value=$search._}
 {else}
@@ -55,10 +44,10 @@
         {foreach from=$tMailbox item=item key=i}
             <tr>
                 {if $CONF.show_status===YES}
-                    <td>{$gen_show_status_mailbox[$i]|raw}</td>
+                    <td class="text-nowrap">{include file="_status.tpl" status=$gen_show_status_mailbox[$i]}</td>
                 {/if}
                 <td>
-                    {mailbox_search_highlight text=$item.username needle=$search}
+                    {$item.username|highlight:$search}
                 </td>
                 {if $display_mailbox_aliases==true}
                     <td>
@@ -70,7 +59,7 @@
                             <br/>
                         {/if}
                         {foreach from=$item.goto_other item=item2 key=j}
-                            {mailbox_search_highlight text=$item2 needle=$search}
+                            {$item2|highlight:$search}
                             <br/>
                         {/foreach}
                     </td>
