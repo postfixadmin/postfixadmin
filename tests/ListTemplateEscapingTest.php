@@ -14,7 +14,7 @@ class ListTemplateEscapingTest extends \PHPUnit\Framework\TestCase
             self::HOSTILE => [
                 'address' => self::HOSTILE,
                 'goto' => '<b>bold</b> & co',
-                'status' => '<span class="trusted-status">ok</span>',
+                'status' => [['color' => 'red;"><i>x</i>', 'title' => '<i>tip</i>'], ['color' => null, 'title' => null]],
                 '_can_edit' => true,
                 '_can_delete' => true,
             ],
@@ -29,8 +29,10 @@ class ListTemplateEscapingTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('<i>', $html);
         $this->assertStringNotContainsString('<b>', $html);
 
-        // html-type fields are trusted handler output and must not be escaped
-        $this->assertStringContainsString('<span class="trusted-status">ok</span>', $html);
+        // status indicators (stat type) are rendered by _status.tpl, with their values escaped
+        $this->assertStringContainsString('title="&lt;i&gt;tip&lt;/i&gt;"', $html);
+        $this->assertStringContainsString('style="background-color:red;&quot;&gt;&lt;i&gt;x&lt;/i&gt;"', $html);
+        $this->assertSame(2, substr_count($html, 'class="status-indicator"'));
 
         // edit link and hidden delete field
         $this->assertStringContainsString('&amp;edit=' . rawurlencode(self::HOSTILE) . '"', $html);
@@ -42,7 +44,7 @@ class ListTemplateEscapingTest extends \PHPUnit\Framework\TestCase
 
     public function testListTemplateCanBeIncludedTwice(): void
     {
-        $smarty = $this->prepare(['x@example.com' => ['address' => 'x@example.com', 'goto' => 'y', 'status' => '', '_can_edit' => false, '_can_delete' => false]]);
+        $smarty = $this->prepare(['x@example.com' => ['address' => 'x@example.com', 'goto' => 'y', 'status' => [], '_can_edit' => false, '_can_delete' => false]]);
         ob_start();
         try {
             $smarty->display('string:{include "list.tpl"}{include "list.tpl"}');
@@ -71,7 +73,7 @@ class ListTemplateEscapingTest extends \PHPUnit\Framework\TestCase
         $smarty->assign('struct', [
             'address' => PFAHandler::pacol(0, 0, 1, 'mail', 'alias', '', '', [], 0, 0, '', '', 'edit.php?table=alias&edit=%s'),
             'goto' => PFAHandler::pacol(0, 0, 1, 'text', 'to', ''),
-            'status' => PFAHandler::pacol(0, 0, 1, 'html', 'status', ''),
+            'status' => PFAHandler::pacol(0, 0, 1, 'stat', 'status', ''),
         ]);
         $smarty->assign('items', $items);
         $smarty->assign('id_field', 'address');
