@@ -36,7 +36,11 @@
         {if $show_mailbox_mfa|default:false}<th>{$PALANG.mfa}</th>{/if}
         {if $CONF.smtp_active_flag===YES}
             <th>{$PALANG.smtp_active}</th>{/if}
-        {assign var="colspan" value="`$colspan-6`"}
+        {* action columns: vacation (or placeholder), edit and delete, plus alias when the row shows it *}
+        {assign var="colspan" value=3}
+        {if ($authentication_has_role.global_admin!==true && $CONF.alias_control_admin===YES) || ($authentication_has_role.global_admin==true && $CONF.alias_control===YES)}
+            {assign var="colspan" value=4}
+        {/if}
         <th colspan="{$colspan}">&nbsp;</th>
         </tr>
         </thead>
