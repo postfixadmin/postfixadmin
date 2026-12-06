@@ -50,6 +50,13 @@ class PFASmarty
             throw new \InvalidArgumentException("Unknown CSRF_Token type: $type");
         });
 
+        // {$text|highlight:$search} - escapes $text and wraps each (case-insensitive) match of $search in <mark>.
+        // Compiled as a modifier so it can mark its own (already escaped) output as raw - no |raw needed in templates.
+        $this->template->registerPlugin('modifiercompiler', 'highlight', function (array $params, \Smarty\Compiler\Template $compiler): string {
+            $compiler->setRawOutput(true);
+            return '\PFASmarty::highlight(' . $params[0] . ', ' . ($params[1] ?? "''") . ')';
+        });
+
         $template_dir = __DIR__ . '/../templates/' . $theme;
 
         if (!is_dir($template_dir)) {
@@ -72,6 +79,33 @@ class PFASmarty
         $this->configureTheme();
     }
 
+
+    /**
+     * HTML-escape $text and wrap every case-insensitive occurrence of $search in <mark class="searchresult">.
+     * Used by the {$text|highlight:$search} template modifier; the result is safe to output as-is.
+     */
+    public static function highlight(mixed $text, mixed $search = ''): string
+    {
+        $text = (string) $text;
+        $search = (string) $search;
+        $escape = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+
+        if ($search === '') {
+            return $escape($text);
+        }
+
+        $parts = preg_split('/(' . preg_quote($search, '/') . ')/iu', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false) { // e.g. invalid UTF-8
+            return $escape($text);
+        }
+
+        $html = '';
+        foreach ($parts as $i => $part) {
+            // odd indexes are the captured matches
+            $html .= ($i % 2) ? '<mark class="searchresult">' . $escape($part) . '</mark>' : $escape($part);
+        }
+        return $html;
+    }
 
     /**
      * Return the path from the requested PHP page to the public asset directory.
@@ -112,6 +146,12 @@ class PFASmarty
         }
 
         $CONF['theme_logo'] = $rel_path . $CONF['theme_logo'];
+
+        // show_status_text is configured with HTML entities (default '&nbsp;&nbsp;'); decode it so templates
+        // can print it with normal auto-escaping.
+        if (isset($CONF['show_status_text'])) {
+            $CONF['show_status_text'] = html_entity_decode((string) $CONF['show_status_text'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
 
         $this->assign('rel_path', $rel_path);
         $this->assign('CONF', $CONF);

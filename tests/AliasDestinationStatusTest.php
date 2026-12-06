@@ -39,21 +39,38 @@ class AliasDestinationStatusTest extends \PHPUnit\Framework\TestCase
         db_execute('INSERT INTO ' . table_by_key('alias') . ' (address, goto, domain) VALUES (?, ?, ?)', [$address, $goto, explode('@', $address)[1]]);
     }
 
+    /**
+     * @return string comma separated list of the active indicator colours, e.g. "tomato,lightblue"
+     */
     private function renderStatus(string $goto, array $domains = ['local.test', 'alias.test']): string
     {
         db_execute('DELETE FROM ' . table_by_key('alias') . ' WHERE address = ?', ['source@local.test']);
         $this->alias('source@local.test', $goto);
-        return gen_show_status('source@local.test', $domains);
+        $status = gen_show_status('source@local.test', $domains);
+        self::assertCount(2, $status); // one entry per indicator (undeliverable, external), active or not
+        return implode(',', array_filter(array_column($status, 'color')));
+    }
+
+    public function testActiveIndicatorsCarryTooltips(): void
+    {
+        $this->alias('source@local.test', 'missing@local.test');
+        self::assertSame(
+            [
+                ['color' => 'tomato', 'title' => Config::lang('pStatus_undeliverable_tooltip')],
+                ['color' => null, 'title' => null],
+            ],
+            gen_show_status('source@local.test', ['local.test'])
+        );
     }
 
     public function testMissingLocalAndExternalDestinationsAreIndependent(): void
     {
         $local = $this->renderStatus('missing@local.test');
-        self::assertStringContainsString('background-color:tomato', $local);
-        self::assertStringNotContainsString('background-color:lightblue', $local);
+        self::assertStringContainsString('tomato', $local);
+        self::assertStringNotContainsString('lightblue', $local);
         $mixed = $this->renderStatus('missing@local.test, person@outside.test');
-        self::assertStringContainsString('background-color:tomato', $mixed);
-        self::assertStringContainsString('background-color:lightblue', $mixed);
+        self::assertStringContainsString('tomato', $mixed);
+        self::assertStringContainsString('lightblue', $mixed);
     }
 
     public function testOtherAdministratorsRecordsDoNotAffectOutput(): void
@@ -61,18 +78,18 @@ class AliasDestinationStatusTest extends \PHPUnit\Framework\TestCase
         $before = $this->renderStatus('person@private.test');
         $this->alias('person@private.test', 'person@private.test');
         self::assertSame($before, $this->renderStatus('person@private.test'));
-        self::assertStringContainsString('background-color:lightblue', $before);
-        self::assertStringNotContainsString('background-color:tomato', $before);
-        self::assertStringContainsString('background-color:lightblue', $this->renderStatus('missing@local.test', []));
+        self::assertStringContainsString('lightblue', $before);
+        self::assertStringNotContainsString('tomato', $before);
+        self::assertStringContainsString('lightblue', $this->renderStatus('missing@local.test', []));
     }
 
     public function testKnownRecipientsCatchallsAndExceptions(): void
     {
         $this->alias('person@local.test', 'person@local.test');
-        self::assertStringNotContainsString('background-color:', $this->renderStatus('person+tag@local.test'));
+        self::assertSame('', $this->renderStatus('person+tag@local.test'));
         $this->alias('@local.test', 'person@local.test');
-        self::assertStringNotContainsString('background-color:', $this->renderStatus('anything@local.test'));
-        self::assertStringNotContainsString('background-color:', $this->renderStatus('person@exception.test,person@vacation.test'));
+        self::assertSame('', $this->renderStatus('anything@local.test'));
+        self::assertSame('', $this->renderStatus('person@exception.test,person@vacation.test'));
     }
 
     public function testMultipleRecipientDelimitersResolveToKnownRecipient(): void
@@ -82,7 +99,7 @@ class AliasDestinationStatusTest extends \PHPUnit\Framework\TestCase
         $this->alias('person@local.test', 'person@local.test');
 
         foreach (['person+tag@local.test', 'person.tag@local.test', 'person+tag.more@local.test'] as $destination) {
-            self::assertStringNotContainsString('background-color:', $this->renderStatus($destination));
+            self::assertSame('', $this->renderStatus($destination));
         }
     }
 
@@ -90,11 +107,11 @@ class AliasDestinationStatusTest extends \PHPUnit\Framework\TestCase
     {
         db_execute('INSERT INTO ' . table_by_key('alias_domain') . ' (alias_domain, target_domain, active) VALUES (?, ?, ?)', ['alias.test', 'local.test', true]);
         $this->alias('person@local.test', 'person@local.test');
-        self::assertStringNotContainsString('background-color:', $this->renderStatus('person@alias.test'));
-        self::assertStringContainsString('background-color:tomato', $this->renderStatus('missing@alias.test'));
+        self::assertSame('', $this->renderStatus('person@alias.test'));
+        self::assertStringContainsString('tomato', $this->renderStatus('missing@alias.test'));
         $hidden = $this->renderStatus('person@alias.test', ['alias.test']);
         db_execute('DELETE FROM ' . table_by_key('alias') . ' WHERE address = ?', ['person@local.test']);
         self::assertSame($hidden, $this->renderStatus('person@alias.test', ['alias.test']));
-        self::assertStringContainsString('background-color:lightblue', $hidden);
+        self::assertStringContainsString('lightblue', $hidden);
     }
 }
