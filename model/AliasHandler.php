@@ -28,7 +28,7 @@ class AliasHandler extends PFAHandler
         $this->struct = array(
             # field name                allow       display in...   type    $PALANG label                     $PALANG description                 default / ...
             #                           editing?    form    list
-            'status'           => self::pacol(0,          0,      0,      'html', ''                              , ''                                , '', array(), 1),
+            'status'           => self::pacol(0,          0,      0,      'stat', ''                              , ''                                , '', array(), 1),
             'address'          => self::pacol($this->new, 1,      1,      'mail', 'alias'                         , 'pCreate_alias_catchall_text'),
             'localpart'        => self::pacol($this->new, 0,      0,      'text', 'alias'                         , 'pCreate_alias_catchall_text'     , '',
                 /*options*/ array(),
