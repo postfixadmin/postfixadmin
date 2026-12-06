@@ -163,6 +163,7 @@ $PALANG['alias_points_to_itself'] = 'Yönlendirme kendisine işaret edemez';
 
 $PALANG['pEdit_alias_welcome'] = 'Yönlendirme ayarlarını düzenleyin. '; # XXX Text change to: 'Edit forwarding settings'
 $PALANG['pEdit_alias_help'] = 'Her bir satıra bir giriş şeklinde, çoklu hedefler kabul edilir.'; # XXX # XXX Text change to: 'Accepts multiple targets, one entry per line.'
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = 'Yönlendirme';
 $PALANG['to'] = 'Kime'; # XXX check text - should be 'To'
 $PALANG['alias_goto_default'] = 'Varsayılan "Kime" adresi';

@@ -166,6 +166,7 @@ $PALANG['alias_points_to_itself'] = 'L\'alias ne peut pas pointer vers lui-même
 
 $PALANG['pEdit_alias_welcome'] = 'Modifier les paramètres de transfert.';
 $PALANG['pEdit_alias_help'] = 'Destinataires multiples acceptés, une entrée par ligne.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'À';
 $PALANG['alias_goto_default'] = 'Adresse "Pour" par défaut';
