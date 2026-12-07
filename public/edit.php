@@ -269,6 +269,18 @@ if ($new) {
 
 $smarty->assign('cancel_url', $formconf['listview']);
 
+$field_groups = ['general' => $form_fields];
+if ($table === 'fetchmail') {
+    $connection_fields = array_fill_keys(['src_server', 'protocol', 'usessl', 'src_port', 'sslcertck', 'sslcertpath', 'sslfingerprint'], null);
+    $connection_fields = array_replace(array_intersect_key($connection_fields, $form_fields), array_intersect_key($form_fields, $connection_fields));
+    $mailbox_field = array_intersect_key($form_fields, ['mailbox' => true]);
+    $field_groups = [
+        'mailbox' => $mailbox_field,
+        'connection' => array_filter($connection_fields, static fn (array $field): bool => (bool) $field['display_in_form']),
+        'general' => array_diff_key($form_fields, $mailbox_field, $connection_fields),
+    ];
+}
+$smarty->assign('field_groups', $field_groups);
 $smarty->assign('struct', $form_fields);
 $smarty->assign('fielderror', $fielderror);
 $smarty->assign('table', $table);

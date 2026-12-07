@@ -19,6 +19,9 @@ class FetchmailHandler extends PFAHandler
         $src_protocol_options = array('POP3','IMAP','POP2','ETRN','AUTO');
 
         $extra = Config::intbool('fetchmail_extra_options');
+        if ($this->validationEnabled()) {
+            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
+        }
 
         $this->struct = array(
             # field name                allow       display in...   type    $PALANG label                     $PALANG description                 default / options / ...
@@ -48,6 +51,11 @@ class FetchmailHandler extends PFAHandler
             'created'          => self::pacol(0,          0,      0,      'ts',   'created'                       , ''),
             'modified'         => self::pacol(0,          0,      1,      'ts',   'last_modified'                 , ''),
         );
+
+        if ($this->validationEnabled()) {
+            $this->struct['validation_state'] = self::pacol(0, 0, 1, 'text', '', '');
+            $this->struct['active']['default'] = 0;
+        }
 
         # get list of mailboxes (for currently logged in user)
         $handler = new MailboxHandler(0, $this->admin_username);
@@ -91,12 +99,68 @@ class FetchmailHandler extends PFAHandler
 
     protected function setmore(array $values)
     {
+        $enabled = $this->validationEnabled();
+        $current = $this->new ? [] : ($this->connectionRow() ?? []);
+        if ($enabled || !empty($current['validation_state'])) {
+            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
+            $connection = $this->values;
+            if (isset($connection['src_password'])) {
+                $connection['src_password'] = base64_encode((string) $connection['src_password']);
+            }
+            if ($this->new || \PostfixAdmin\Fetchmail\connectionChanged($current, $connection)) {
+                if (!$enabled) {
+                    $this->struct['validation_state'] = self::pacol(0, 0, 0, 'text', '', '');
+                }
+                $this->values['validation_state'] = \PostfixAdmin\Fetchmail\pendingValidation();
+                if ($enabled) {
+                    $this->values['active'] = 0;
+                }
+            } elseif ($enabled && !empty($this->values['active']) && !str_starts_with($current['validation_state'] ?? '', 'ok:')) {
+                $this->errormsg['active'] = Config::lang('pFetchmail_validation_pending');
+            }
+        }
+
         # set domain based on the target mailbox
         if ($this->new || isset($values['mailbox'])) {
             list(/*NULL*/, $domain) = explode('@', $values['mailbox']);
             $this->values['domain'] = $domain;
             $this->domain = $domain;
         }
+    }
+
+    public function validationEnabled(): bool
+    {
+        return Config::bool('fetchmail_validation_enabled');
+    }
+
+    private function connectionRow(): ?array
+    {
+        $table = table_by_key('fetchmail');
+
+        return db_query_one("SELECT * FROM $table WHERE id = :id", ['id' => $this->id]);
+    }
+
+    public function validateConnection(): ?string
+    {
+        if (!$this->validationEnabled() || !$this->can_edit || !$this->view()) {
+            return null;
+        }
+        $row = $this->connectionRow();
+        if ($row === null || $row['domain'] !== ($this->result['domain'] ?? null)) {
+            return null;
+        }
+        $status = \PostfixAdmin\Fetchmail\checkConnection($row, Config::read_string('fetchmail_binary'));
+        $table = table_by_key('fetchmail');
+        $values = [
+            'id' => $this->id,
+            'domain' => $row['domain'],
+            'original' => $row['validation_state'],
+            'next' => $status . ':' . bin2hex(random_bytes(16)),
+        ];
+        $assignment = $status === 'ok' ? ', active = TRUE' : ', active = FALSE';
+        $result = db_query("UPDATE $table SET validation_state = :next$assignment WHERE id = :id AND domain = :domain AND validation_state = :original", $values);
+
+        return $result['result']->rowCount() === 1 ? $status : 'pending';
     }
 
     protected function validate_new_id()
