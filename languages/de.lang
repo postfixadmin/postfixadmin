@@ -165,6 +165,7 @@ $PALANG['alias_points_to_itself'] = 'Der Alias zeigt auf sich selbst';
 
 $PALANG['pEdit_alias_welcome'] = 'Weiterleitungs-Einstellungen ändern';
 $PALANG['pEdit_alias_help'] = 'Angabe mehrerer Ziele möglich, ein Eintrag pro Zeile.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'An';
 $PALANG['alias_goto_default'] = 'Standard-„An“-Adresse';

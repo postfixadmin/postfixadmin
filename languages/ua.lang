@@ -166,6 +166,7 @@ $PALANG['alias_points_to_itself'] = 'Переадресація не може в
 
 $PALANG['pEdit_alias_welcome'] = 'Редагування налаштувань пересилання';
 $PALANG['pEdit_alias_help'] = 'Можна вказати декілька цілей, по одному запису на рядок.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = 'Переадресація';
 $PALANG['to'] = 'До';
 $PALANG['alias_goto_default'] = 'Default "To" address'; # XXX

@@ -172,6 +172,7 @@ $PALANG['alias_points_to_itself'] = '별칭(포워딩) 주소가 자기 자신�
 
 $PALANG['pEdit_alias_welcome'] = '별칭(포워딩) 설정 수정';
 $PALANG['pEdit_alias_help'] = '여러 수신 주소를 지정할 수 있습니다. 한 줄에 하나씩 입력하세요.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = '별칭(포워딩)';
 $PALANG['to'] = '수신인 (To)';
 $PALANG['alias_goto_default'] = '기본 수신 주소';
