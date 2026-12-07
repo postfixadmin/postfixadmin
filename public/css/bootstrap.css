@@ -1,10 +1,6 @@
-/* When updating either bundle, update its import version below and the theme
- * stylesheet version in model/PFASmarty.php (shared layout and setup).
- * For Bootstrap, also update the script version in templates/document-head.tpl.
- * Preserve the upstream query hashes in the Bootstrap Icons font URLs.
- */
-@import url(bootstrap/css/bootstrap.min.css?v=5.3.9);
-@import url(bootstrap-icons/font/bootstrap-icons.min.css?v=1.13.2);
+
+@import url(bootstrap/css/bootstrap.min.css);
+@import url(bootstrap-icons/font/bootstrap-icons.min.css);
 
 /* Sticky footer styles
 -------------------------------------------------- */
