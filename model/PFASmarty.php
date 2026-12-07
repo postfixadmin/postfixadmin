@@ -76,7 +76,7 @@ class PFASmarty
             die("ERROR: the templates_c directory doesn't exist or isn't writeable for the webserver");
         }
 
-        $this->configureTheme('');// default to something.
+        $this->configureTheme();
     }
 
 
@@ -108,23 +108,26 @@ class PFASmarty
     }
 
     /**
-     * get relative path to css etc. based on permissions (user vs. admin)
-     * Note: this function only works after login
+     * Return the path from the requested PHP page to the public asset directory.
      */
     public function getRelPath()
     {
-        if (authentication_has_role('user')) {
-            return '../';
-        } else {
+        if (basename(dirname($_SERVER['SCRIPT_NAME'] ?? '')) !== 'users') {
             return '';
         }
+
+        // The installation directory itself may be named users.
+        $script = $_SERVER['SCRIPT_FILENAME'] ?? '';
+        if ($script !== '' && realpath(dirname($script)) === realpath(__DIR__ . '/../public')) {
+            return '';
+        }
+
+        return '../';
     }
 
-    /**
-     * @param string $rel_path - relative path for referenced css etc dependencies - e.g. users/edit.php needs '../' else, it's ''.
-     */
-    public function configureTheme(string $rel_path = '')
+    public function configureTheme()
     {
+        $rel_path = $this->getRelPath();
         $CONF = Config::getInstance()->getAll();
 
         // see: https://github.com/postfixadmin/postfixadmin/issues/410

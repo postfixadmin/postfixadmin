@@ -157,7 +157,6 @@ if ($authenticated && $db_connected) {
 }
 
 $smarty = PFASmarty::getInstance();
-$smarty->configureTheme('');
 $smarty->assign('errors', $errors);
 $smarty->assign('insecure_connection', !isset($_SERVER['HTTPS']));
 $smarty->assign('setup_password_configured', $configSetupDone);

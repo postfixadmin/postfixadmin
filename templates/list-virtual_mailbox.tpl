@@ -36,7 +36,11 @@
         {if $show_mailbox_mfa|default:false}<th>{$PALANG.mfa}</th>{/if}
         {if $CONF.smtp_active_flag===YES}
             <th>{$PALANG.smtp_active}</th>{/if}
-        {assign var="colspan" value="`$colspan-6`"}
+        {* action columns: vacation (or placeholder), edit and delete, plus alias when the row shows it *}
+        {assign var="colspan" value=3}
+        {if ($authentication_has_role.global_admin!==true && $CONF.alias_control_admin===YES) || ($authentication_has_role.global_admin==true && $CONF.alias_control===YES)}
+            {assign var="colspan" value=4}
+        {/if}
         <th colspan="{$colspan}">&nbsp;</th>
         </tr>
         </thead>
@@ -154,7 +158,7 @@
                         <input type="hidden" name="delete" value="{$item.username}">
                         {CSRF_Token}
                         <button type="submit" class="btn btn-sm btn-danger list-action-icon" title="{$PALANG.del}" aria-label="{$PALANG.del}"
-                                onclick="return confirm ('{"`$PALANG.confirm``$PALANG.mailboxes`: `$tMailbox[$i].username`"|escape:'javascript'|escape:'force'}');">
+                                onclick="return confirm('{$PALANG.confirm_delete_mailbox|escape:'javascript'|replace:'%s':{$item.username|escape:'javascript'}|escape:'force'}')">
                             <span class="bi bi-trash" aria-hidden="true"></span>
                         </button>
                     </form>

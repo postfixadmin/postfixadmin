@@ -105,9 +105,6 @@
 {/if}
 {if $tab=='mailbox' || $tab=='all'}
     <div id="mailboxes" class="card">
-        {assign var="colspan" value=9}
-        {if $CONF.vacation_control_admin===YES}{assign var="colspan" value="`$colspan+1`"}{/if}
-        {if $CONF.alias_control_admin===YES}{assign var="colspan" value="`$colspan+1`"}{/if}
 
 
             {include file="list-virtual_mailbox.tpl"}
