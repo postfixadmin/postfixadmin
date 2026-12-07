@@ -25,13 +25,6 @@
  * fUsername
  */
 
-$smarty = PFASmarty::getInstance();
-
-if ($context === 'admin' && !Config::read('forgotten_admin_password_reset') ||
-    $context === 'users' && (!Config::read('forgotten_user_password_reset') || Config::read('mailbox_postpassword_script'))) {
-    throw new \InvalidArgumentException('Password reset is disabled by configuration option: forgotten_admin_password_reset or mailbox_postpassword_script');
-}
-
 function sendCodebyEmail($to, $username, $code)
 {
     try {
@@ -60,55 +53,65 @@ function sendCodebySMS($to, $username, $code)
     return false;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === "POST") {
-    $start_time = microtime(true);
+function runPasswordRecover(string $context): void
+{
+    $smarty = PFASmarty::getInstance();
 
-    $username = safepost('fUsername');
-    if (empty($username)) {
-        throw new \InvalidArgumentException("fUsername field required");
+    if ($context === 'admin' && !Config::read('forgotten_admin_password_reset') ||
+        $context === 'users' && (!Config::read('forgotten_user_password_reset') || Config::read('mailbox_postpassword_script'))) {
+        throw new \InvalidArgumentException('Password reset is disabled by configuration option: forgotten_admin_password_reset or mailbox_postpassword_script');
     }
 
-    $table = $context === 'admin' ? 'admin' : 'mailbox';
-    $login = new Login($table);
+    if ($_SERVER['REQUEST_METHOD'] === "POST") {
+        $start_time = microtime(true);
 
-    $token = $login->generatePasswordRecoveryCode($username);
-
-    if ($token !== false) {
-        $table = table_by_key($context === 'users' ? 'mailbox' : 'admin');
-        $row = db_query_one("SELECT * FROM $table WHERE username= :username", array('username' => $username));
-
-        // $row must exist unless there's a race condition?
-
-        $email_other = isset($row['email_other']) ? trim($row['email_other']) : null;
-        $phone = isset($row['phone']) ? trim($row['phone']) : null;
-
-        if ($email_other) {
-            sendCodeByEmail($email_other, $username, $token);
-        } elseif ($phone) {
-            sendCodeBySMS($phone, $username, $token);
-        } else {
-            error_log(__FILE__ . " - No mechanism configured for password-recovery.");
+        $username = safepost('fUsername');
+        if (empty($username)) {
+            throw new \InvalidArgumentException("fUsername field required");
         }
 
-    }
+        $table = $context === 'admin' ? 'admin' : 'mailbox';
+        $login = new Login($table);
 
-    // throttle password reset requests to prevent brute force attack
-    $elapsed_time = microtime(true) - $start_time;
+        $token = $login->generatePasswordRecoveryCode($username);
 
-    // we try to make sure the entire operation takes 2s
-    if ($elapsed_time < 2.0) {
-        // php 7.4+ should support underscores in numeric literals
-        $sleep = (int)((2.0 - $elapsed_time) * 1_000_000.0);
-        if ($sleep > 0) {
-            usleep($sleep);
+        if ($token !== false) {
+            $table = table_by_key($context === 'users' ? 'mailbox' : 'admin');
+            $row = db_query_one("SELECT * FROM $table WHERE username= :username", array('username' => $username));
+
+            // $row must exist unless there's a race condition?
+
+            $email_other = isset($row['email_other']) ? trim($row['email_other']) : null;
+            $phone = isset($row['phone']) ? trim($row['phone']) : null;
+
+            if ($email_other) {
+                sendCodeByEmail($email_other, $username, $token);
+            } elseif ($phone) {
+                sendCodeBySMS($phone, $username, $token);
+            } else {
+                error_log(__FILE__ . " - No mechanism configured for password-recovery.");
+            }
+
         }
+
+        // throttle password reset requests to prevent brute force attack
+        $elapsed_time = microtime(true) - $start_time;
+
+        // we try to make sure the entire operation takes 2s
+        if ($elapsed_time < 2.0) {
+            // php 7.4+ should support underscores in numeric literals
+            $sleep = (int)((2.0 - $elapsed_time) * 1_000_000.0);
+            if ($sleep > 0) {
+                usleep($sleep);
+            }
+        }
+
+        flash_info(Config::Lang('pPassword_recovery_processed'));
     }
 
-    flash_info(Config::Lang('pPassword_recovery_processed'));
+    $smarty->assign('language_selector', language_selector());
+    $smarty->assign('smarty_template', 'password-recover');
+    $smarty->display('index.tpl');
 }
-
-$smarty->assign('language_selector', language_selector());
-$smarty->assign('smarty_template', 'password-recover');
-$smarty->display('index.tpl');
 
 /* vim: set expandtab softtabstop=4 tabstop=4 shiftwidth=4: */
