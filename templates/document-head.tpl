@@ -33,6 +33,6 @@
         <link rel="stylesheet" href="{$CONF.theme_custom_css}"/>
     {/if}
     {if !$standalone}
-        <script src="{$rel_path}css/bootstrap-5.3.9-dist/js/bootstrap.bundle.min.js"></script>
+        <script src="{$rel_path}css/bootstrap/js/bootstrap.bundle.min.js"></script>
     {/if}
 </head>
