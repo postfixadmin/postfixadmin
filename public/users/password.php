@@ -30,7 +30,6 @@
 require_once('../common.php');
 
 $smarty = PFASmarty::getInstance();
-$smarty->configureTheme('../');
 authentication_require_role('user');
 $username = authentication_get_username();
 

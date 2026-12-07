@@ -27,7 +27,6 @@
 require_once('../common.php');
 
 $smarty = PFASmarty::getInstance();
-$smarty->configureTheme($smarty->getRelPath());
 
 $required_role = authentication_has_role('admin') ? 'admin' : 'user';
 authentication_require_role($required_role);
