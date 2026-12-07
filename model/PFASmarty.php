@@ -137,6 +137,9 @@ class PFASmarty
             $CONF['theme_css'] = 'css/bootstrap.css';
         }
 
+        if ($CONF['theme_css'] === 'css/bootstrap.css') {
+            $CONF['theme_css'] .= '?v=5.3.9-1.13.2';
+        }
         $CONF['theme_css'] = $rel_path . $CONF['theme_css'];
         if (!empty($CONF['theme_custom_css'])) {
             $CONF['theme_custom_css'] = $rel_path . $CONF['theme_custom_css'];
