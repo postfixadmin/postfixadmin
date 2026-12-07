@@ -244,7 +244,7 @@ foreach ($form_fields as $key => $_) {
         } else {
             $fielderror[$key] = '';
         }
-        // Output is auto-escaped by Smarty; 'html' type fields are printed with |raw in editform.tpl
+        // Output is auto-escaped by Smarty
         if (isset($values[$key])) {
             $smarty->assign("value_$key", $values[$key]);
         } else {
