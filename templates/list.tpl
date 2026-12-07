@@ -1,5 +1,21 @@
 {* Print a list cell value, optionally wrapped in a link. All parameters are plain values and are escaped here. *}
 {function name=list_cell_link href='' title='' text=''}{if $href != ''}<a href="{$href}"{if $title != ''} title="{$title}"{/if}>{$text}</a>{else}{$text}{/if}{/function}
+{function name=list_status status=[]}
+{* Status indicators for one alias/mailbox, as returned by gen_show_status().
+   Parameters: status = list of ['color' => ?string, 'title' => ?string]; inactive entries (no color) keep the columns aligned. *}
+{strip}
+{foreach $status as $indicator}
+    {if $indicator.color}
+        <span class="status-indicator" role="img" title="{$indicator.title}" aria-label="{$indicator.title}" style="background-color:{$indicator.color}">{$CONF.show_status_text}</span>
+    {else}
+        <span class="status-indicator">{$CONF.show_status_text}</span>
+    {/if}
+    &nbsp;
+{/foreach}
+{/strip}
+{/function}
+
+{assign var="mailbox_overview" value=$mailbox_overview|default:false}
 <div id="{$id_div}" class="card">
 
     {if ($admin_list|count > 1) || ($table == 'domain' && $dns_check_mode > 0)}
@@ -68,20 +84,27 @@
         {/if}
         {if $table == 'domain'}
             <div class="domain-list-scroll">
+        {elseif $mailbox_overview}
+            <div class="mailbox-list-scroll">
         {elseif $table == 'alias' || $table == 'aliasdomain'}
             <div class="virtual-list-scroll">
         {/if}
-        <table class="table table-hover table-sm table-striped align-middle" id='admin_table'>
+        <table class="table table-hover table-sm table-striped align-middle" id="{if $mailbox_overview}mailbox_table{else}admin_table{/if}">
             <!-- TODO: 'admin_table' needed because of CSS for table header -->
             <thead>
-            <tr>
+            <tr{if $mailbox_overview} class="header"{/if}>
                 {foreach key=key item=field from=$struct}
-                    {if $field.display_in_list == 1 && $field.label}{* don't show fields without a label *}
-                        <th class="list-col-{$key}">{$field.label}</th>
+                    {if $field.display_in_list == 1 && ($field.label || ($mailbox_overview && $key == 'status'))}{* mailbox status has an intentionally blank header *}
+                        <th scope="col" class="list-col-{$key}{if $mailbox_overview && $key == 'password_expiration'} text-center text-nowrap{/if}">{$field.label}</th>
                     {/if}
                 {/foreach}
-                <th class="list-col-action">&nbsp;</th>
-                <th class="list-col-action">&nbsp;</th>
+                {if $mailbox_overview}
+                    {assign var="edit_mailbox_alias" value=(($authentication_has_role.global_admin && $CONF.alias_control === YES) || (!$authentication_has_role.global_admin && $CONF.alias_control_admin === YES))}
+                    <th colspan="{if $edit_mailbox_alias}4{else}3{/if}">&nbsp;</th>
+                {else}
+                    <th class="list-col-action">&nbsp;</th>
+                    <th class="list-col-action">&nbsp;</th>
+                {/if}
             </tr>
             </thead>
             <tbody>
@@ -89,7 +112,7 @@
                 <tr>
 
                     {foreach key=key item=field from=$struct}
-                        {if $field.display_in_list == 1 && $field.label}
+                        {if $field.display_in_list == 1 && ($field.label || ($mailbox_overview && $key == 'status'))}
 
                             {* linktext/linkto/linktitle are plain (unescaped) values; list_cell_link escapes them on output *}
                             {assign "linktext" $item.$key}
@@ -119,7 +142,7 @@
                             {if $table == 'foo' && $key == 'bar'}
                                 <td>Special handling (complete table row) for {$table} / {$key}</td>
                             {else}
-                                <td class="list-col-{$key}">
+                                <td class="list-col-{$key}{if $mailbox_overview}{if $key == 'status'} text-nowrap{elseif $key == 'password_expiration'} text-center{/if}{/if}">
                                     {if $table == 'foo' && $key == 'bar'}
                                         Special handling (td content) for {$table} / {$key}
                                     {elseif $table == 'aliasdomain' && $key == 'target_domain' && $struct.target_domain.linkto == 'target'}
@@ -131,6 +154,65 @@
                                         {*                    {elseif $table == 'domain' && $key == 'domain'}
                                                                 <a href="list.php?table=domain&domain={$item.domain|escape:"url"}">{$item.domain}</a>
                                         *}
+                                    {elseif $mailbox_overview && $key == 'username'}
+                                        {$item.username|highlight:$mailbox_search}
+                                    {elseif $mailbox_overview && $key == 'goto_other'}
+                                        {if $item.goto_mailbox == 1}
+                                            {$PALANG.To_Mailbox}
+                                            <br/>
+                                        {else}
+                                            {$PALANG.To_Forward_Only}
+                                            <br/>
+                                        {/if}
+                                        {foreach from=$item.goto_other item=item2 key=j}
+                                            {$item2|highlight:$mailbox_search}
+                                            <br/>
+                                        {/foreach}
+                                    {elseif $mailbox_overview && $key == 'quota'}
+                                        {if $item.quota==0}
+                                            <div class="quota_bar">
+                                                <span class="quota_label">{if $boolconf_used_quotas}{$item.quota_current} / &infin;{else}&infin;{/if}</span>
+                                            </div>
+                                        {elseif $item.quota<0}
+                                            {$PALANG.pOverview_disabled}
+                                        {else}
+                                            {if $boolconf_used_quotas}
+                                                {assign var="quota_level" value="low"}
+                                                {if $item.quota_percent > $CONF.quota_level_high_pct}
+                                                    {assign var="quota_level" value="high"}
+                                                {elseif $item.quota_percent > $CONF.quota_level_med_pct}
+                                                    {assign var="quota_level" value="mid"}
+                                                {/if}
+                                                <div class="quota_bar">
+                                                    <span class="quota_fill quota_{$quota_level}" style="width:{$item.quota_percent}%;"></span>
+                                                    <span class="quota_label quota_text_{$quota_level}">{$item.quota_current} / {$item.quota_limit}</span>
+                                                </div>
+                                            {else}
+                                                {$item.quota_limit}
+                                            {/if}
+                                        {/if}
+                                    {elseif $mailbox_overview && $key == 'password_expiration'}
+                                        {if $item.password_expiration_never}
+                                            <span class="bi bi-key text-secondary" role="img"
+                                                title="{$password_expiration_never_label}"
+                                                aria-label="{$password_expiration_never_label}"></span>
+                                        {elseif $item.password_expiration_expired}
+                                            <span class="bi bi-key-fill text-danger" role="img"
+                                                title="{$PALANG.pStatus_expired}{$item.password_expiration}"
+                                                aria-label="{$PALANG.pStatus_expired}{$item.password_expiration}"></span>
+                                        {else}
+                                            <span class="bi bi-key-fill text-success" role="img"
+                                                title="{$password_expiration_on_label} {$item.password_expiration}"
+                                                aria-label="{$password_expiration_on_label} {$item.password_expiration}"></span>
+                                        {/if}
+                                    {elseif $mailbox_overview && $key == 'smtp_active'}
+                                        <a class="btn btn-sm btn-{if ($item.smtp_active==0)}info{else}warning{/if} list-action-icon" title="{$PALANG.smtp_active}: {if $item.smtp_active==1}{$PALANG.YES}{else}{$PALANG.NO}{/if}" aria-label="{$PALANG.smtp_active}: {if $item.smtp_active==1}{$PALANG.YES}{else}{$PALANG.NO}{/if}"
+                                        href="{#url_editactive#}mailbox&amp;id={$item.username|escape:"url"}&amp;active={if ($item.smtp_active==0)}1{else}0{/if}&amp;field=smtp_active&amp;token={CSRF_Token type="url"}"
+                                        >{if $item.smtp_active==1}
+                                                <span class="bi bi-check-lg" aria-hidden="true"></span>
+                                                {else}
+                                                <span class="bi bi-square" aria-hidden="true"></span>
+                                                {/if}</a>
                                     {elseif $key == 'mfa'}
                                         {if $item.mfa}{$PALANG.YES}{else}{$PALANG.NO}{/if}
                                     {elseif $key == 'active'}
@@ -178,7 +260,7 @@
                                     {elseif $field.type == 'txtl'}
                                         {foreach key=key2 item=field2 from=$item.$key}{$field2}<br>{/foreach}
                                     {elseif $field.type == 'stat'}
-                                        {include file="_status.tpl" status=$item.$key}
+                                        {call list_status status=$item.$key}
                                     {else}
                                         {call list_cell_link href=$linkto title=$linktitle text=$linktext}
                                     {/if}
@@ -187,6 +269,23 @@
                         {/if}
                     {/foreach}
 
+                    {if $mailbox_overview}
+                        <td>
+                            {if $CONF.vacation_control_admin === YES && $CONF.vacation === YES && $item.v_active !== -1}
+                                {if $item.v_active==1}
+                                    {assign var="v_active" value=$PALANG.pOverview_vacation_edit}
+                                {else}
+                                    {assign var="v_active" value=$PALANG.pOverview_vacation_option}
+                                {/if}
+                                <a class="btn btn-sm btn-{if ($item.v_active==0)}info{else}warning{/if} list-action-icon" title="{$v_active}" aria-label="{$v_active}"
+                                    href="vacation.php?username={$item.username|escape:"url"}"><span class="bi bi-arrow-repeat" aria-hidden="true"></span></a>
+                            {else}&nbsp;{/if}
+                        </td>
+                        {if $edit_mailbox_alias}
+                            <td><a class="btn btn-sm btn-primary list-action-icon" title="{$PALANG.alias}" aria-label="{$PALANG.alias}" href="edit.php?table=alias&amp;edit={$item.username|escape:"url"}"><span
+                                            class="bi bi-envelope" aria-hidden="true"></span></a></td>
+                        {/if}
+                    {/if}
                     <td class="list-col-action">{if $item._can_edit}
                             <a class="btn btn-sm btn-primary list-action-icon" title="{$PALANG.edit}" aria-label="{$PALANG.edit}"
                             href="edit.php?table={$table|escape:"url"}&amp;edit={$item.$id_field|escape:"url"}"><span
@@ -211,7 +310,7 @@
             {/foreach}
             </tbody>
         </table>
-        {if $table == 'domain' || $table == 'alias' || $table == 'aliasdomain'}</div>{/if}
+        {if $table == 'domain' || $table == 'alias' || $table == 'aliasdomain' || $mailbox_overview}</div>{/if}
         {if isset($pagination) && $pagination}
             <div class="mt-3">
                 {include file="_pagination.tpl" pagination=$pagination pagination_label=$pagination_label}
@@ -219,14 +318,14 @@
         {/if}
     </div>
 
-    <div class="card-footer">
+    <div class="card-footer{if $mailbox_overview} d-flex flex-wrap justify-content-between align-items-center gap-2{/if}">
         <div class="btn-group">
             {if $msg.can_create}
                 {assign var=tmpdomain value=""}
                 {if isset($fDomain)}
                     {assign var=tmpdomain value="&domain={$fDomain|escape:url}"} {* plain '&' - escaped on output *}
                 {/if}
-                <a href="edit.php?table={$table|escape:"url"}{$tmpdomain}" role="button"
+                <a href="{if $mailbox_overview}{#url_create_mailbox#}&amp;domain={$fDomain|escape:url}{else}edit.php?table={$table|escape:"url"}{$tmpdomain}{/if}" role="button"
                     class="btn btn-secondary"><span
                             class="bi bi-plus-circle"
                             aria-hidden="true"></span> {$PALANG.{$formconf.create_button}}</a>

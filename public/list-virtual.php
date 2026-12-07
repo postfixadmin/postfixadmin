@@ -19,7 +19,7 @@
  *          list-virutal.tpl
  *                list-virtual-alias.tpl                which incl list-virtual.tpl
  *                list-virtual-alias_domains.tpl        which incl list-virtual.tpl
- *                list-virtual_mailbox.tpl
+ *                list.tpl for mailboxes
  *
  * Form POST \ GET Variables:
  *
@@ -264,7 +264,6 @@ $show_mailbox_mfa = false;
 if (db_query_one("SELECT 1 $sql_from $sql_join $sql_where AND $table_mailbox.totp_secret IS NOT NULL AND $table_mailbox.totp_secret <> '' LIMIT 1", $sql_params)) {
     $show_mailbox_mfa = true;
 }
-$smarty->assign('show_mailbox_mfa', $show_mailbox_mfa);
 
 $mailbox_pagebrowser_query = "$sql_from\n$sql_join\n$sql_where\n$sql_order";
 
@@ -354,35 +353,21 @@ if (isset($limit)) {
     }
 }
 
-$gen_show_status_mailbox = array();
-$divide_quota = array('current' => [], 'quota' => [], 'percent' => [], 'quota_width' => []);
-
-for ($i = 0; $i < sizeof($tMailbox); $i++) {
-    $gen_show_status_mailbox[$i] = gen_show_status($tMailbox[$i]['username'], $list_domains);
-
-    $divide_quota['current'][$i] = Config::Lang('unknown');
-    $divide_quota['quota_width'][$i] = 0;
-    $divide_quota['percent'][$i] = null;
-    $divide_quota['quota'][$i] = Config::Lang('unknown');
-
-    if (isset($tMailbox[$i]['current'])) {
-        $divide_quota['current'][$i] = divide_quota($tMailbox[$i]['current']);
-    }
-    if (isset($tMailbox[$i]['quota'])) {
-        $divide_quota['quota'][$i] = divide_quota($tMailbox[$i]['quota']);
-    }
-    if (isset($tMailbox[$i]['quota']) && isset($tMailbox[$i]['current'])) {
-        /**
-         * @psalm-suppress InvalidOperand
-         */
-        $divide_quota['percent'][$i] = min(100, round(($divide_quota['current'][$i] / max(1, $divide_quota ['quota'][$i])) * 100));
-        /**
-         * @psalm-suppress InvalidOperand
-         */
-        $divide_quota['quota_width'][$i] = ($divide_quota['percent'][$i] / 100) * 120; // because 100px wasn't wide enough?
+foreach ($tMailbox as &$mailbox) {
+    $mailbox['status'] = gen_show_status($mailbox['username'], $list_domains);
+    // The query is already restricted to the authenticated administrator's domains.
+    $mailbox['_can_edit'] = true;
+    $mailbox['_can_delete'] = true;
+    $mailbox['_active'] = $mailbox['active'] == 1 ? $PALANG['YES'] : $PALANG['NO'];
+    $mailbox['quota_current'] = isset($mailbox['current']) ? divide_quota($mailbox['current']) : Config::Lang('unknown');
+    $mailbox['quota_limit'] = isset($mailbox['quota']) ? divide_quota($mailbox['quota']) : Config::Lang('unknown');
+    $mailbox['quota_percent'] = null;
+    if (isset($mailbox['quota'], $mailbox['current'])) {
+        /** @psalm-suppress InvalidOperand */
+        $mailbox['quota_percent'] = min(100, round(($mailbox['quota_current'] / max(1, $mailbox['quota_limit'])) * 100));
     }
 }
-
+unset($mailbox);
 
 $pagebrowser_mailbox = create_page_browser("$table_mailbox.username", $mailbox_pagebrowser_query, $sql_params);
 
@@ -438,8 +423,31 @@ $smarty->assign('tAlias', $tAlias);
 $smarty->assign('alias_data', $alias_data);
 $smarty->assign('alias_active', $fAliasActive);
 
+$mailbox_columns = [
+    'status' => ['', $CONF['show_status'] === 'YES', 'stat'],
+    'username' => [$PALANG['pOverview_mailbox_username'], true, 'text'],
+    'goto_other' => [$PALANG['to'], $display_mailbox_aliases, 'text'],
+    'name' => [$PALANG['name'], true, 'text'],
+    'quota' => [$PALANG['pOverview_mailbox_quota'], $CONF['quota'] === 'YES', 'text'],
+    'modified' => [$PALANG['last_modified'], true, 'text'],
+    'password_expiration' => [$PALANG['password'], $password_expiration, 'text'],
+    'active' => [$PALANG['active'], true, 'bool'],
+    'mfa' => [$PALANG['mfa'], $show_mailbox_mfa, 'bool'],
+    'smtp_active' => [$PALANG['smtp_active'], $CONF['smtp_active_flag'] === 'YES', 'bool'],
+];
+$mailbox_struct = [];
+foreach ($mailbox_columns as $column => [$label, $visible, $type]) {
+    $mailbox_struct[$column] = ['label' => $label, 'display_in_list' => (int)$visible, 'type' => $type, 'linkto' => ''];
+}
+$smarty->assign('mailbox_struct', $mailbox_struct);
+$smarty->assign('mailbox_msg', [
+    'show_simple_search' => false,
+    'list_header' => 'pOverview_mailbox_title',
+    'can_create' => $tCanAddMailbox,
+    'confirm_delete' => 'confirm_delete_mailbox',
+]);
+$smarty->assign('mailbox_formconf', ['create_button' => 'add_mailbox']);
 $smarty->assign('tMailbox', $tMailbox);
-$smarty->assign('password_expiration', $password_expiration);
 $password_expiration_on_label = Config::lang('password_expiration_on');
 if ($password_expiration_on_label === '') {
     $password_expiration_on_label = Config::lang('password_expiration');
@@ -450,11 +458,7 @@ if ($password_expiration_never_label === '') {
 }
 $smarty->assign('password_expiration_on_label', $password_expiration_on_label);
 $smarty->assign('password_expiration_never_label', $password_expiration_never_label);
-$smarty->assign('gen_show_status_mailbox', $gen_show_status_mailbox);
 $smarty->assign('boolconf_used_quotas', Config::bool('used_quotas'));
-$smarty->assign('divide_quota', $divide_quota);
-$smarty->assign('tCanAddMailbox', $tCanAddMailbox);
-$smarty->assign('display_mailbox_aliases', $display_mailbox_aliases);
 if (isset($_GET ['tab'])) {
     $_SESSION ['tab'] = $_GET ['tab'];
 }

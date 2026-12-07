@@ -17,7 +17,7 @@ class UnlimitedQuotaTemplateTest extends \PHPUnit\Framework\TestCase
         $smarty->assign($variables);
         $fragment = substr($source, $offset, $length);
         // list.tpl defines {function name=list_cell_link} at the top; include it so the fragment can {call} it
-        if (preg_match('/^\{function name=list_cell_link.*?\{\/function\}$/m', $source, $function)) {
+        if (preg_match('/^\{function name=list_cell_link.*?\{\/function\}\r?$/m', $source, $function)) {
             $fragment = $function[0] . $fragment;
         }
         return $smarty->fetch('string:' . $fragment);
@@ -46,10 +46,9 @@ class UnlimitedQuotaTemplateTest extends \PHPUnit\Framework\TestCase
 
     private function mailbox(int $quota, bool $tracking, string $usage): string
     {
-        return $this->renderQuota('list-virtual_mailbox.tpl', '{if $item.quota==0}', '</td>', [
-            'item' => ['quota' => $quota], 'i' => 0,
+        return $this->renderQuota('list.tpl', '{if $item.quota==0}', "{elseif \$mailbox_overview && \$key == 'password_expiration'}", [
+            'item' => ['quota' => $quota, 'quota_current' => $usage, 'quota_limit' => 1024, 'quota_percent' => 25],
             'boolconf_used_quotas' => $tracking,
-            'divide_quota' => ['current' => [$usage], 'quota' => [1024], 'percent' => [25]],
             'CONF' => ['quota_level_high_pct' => 90, 'quota_level_med_pct' => 80],
             'PALANG' => ['pOverview_disabled' => 'Disabled'],
         ]);
