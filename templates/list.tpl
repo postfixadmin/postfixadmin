@@ -168,29 +168,6 @@
                                             {$item2|highlight:$mailbox_search}
                                             <br/>
                                         {/foreach}
-                                    {elseif $mailbox_overview && $key == 'quota'}
-                                        {if $item.quota==0}
-                                            <div class="quota_bar">
-                                                <span class="quota_label">{if $boolconf_used_quotas}{$item.quota_current} / &infin;{else}&infin;{/if}</span>
-                                            </div>
-                                        {elseif $item.quota<0}
-                                            {$PALANG.pOverview_disabled}
-                                        {else}
-                                            {if $boolconf_used_quotas}
-                                                {assign var="quota_level" value="low"}
-                                                {if $item.quota_percent > $CONF.quota_level_high_pct}
-                                                    {assign var="quota_level" value="high"}
-                                                {elseif $item.quota_percent > $CONF.quota_level_med_pct}
-                                                    {assign var="quota_level" value="mid"}
-                                                {/if}
-                                                <div class="quota_bar">
-                                                    <span class="quota_fill quota_{$quota_level}" style="width:{$item.quota_percent}%;"></span>
-                                                    <span class="quota_label quota_text_{$quota_level}">{$item.quota_current} / {$item.quota_limit}</span>
-                                                </div>
-                                            {else}
-                                                {$item.quota_limit}
-                                            {/if}
-                                        {/if}
                                     {elseif $mailbox_overview && $key == 'password_expiration'}
                                         {if $item.password_expiration_never}
                                             <span class="bi bi-key text-secondary" role="img"
@@ -236,26 +213,35 @@
                                         (hidden)
                                     {elseif $field.type == 'quot'}
                                         {assign "tmpkey" "_{$key}_percent"}
-
-                                        {if $item[$tmpkey] > $CONF.quota_level_high_pct}
-                                            {assign var="quota_level" value="high"}
-                                        {elseif $item[$tmpkey] > $CONF.quota_level_med_pct}
-                                            {assign var="quota_level" value="mid"}
+                                        {assign var="mailbox_quota" value=($mailbox_overview && $key == 'quota')}
+                                        {assign "quota_percent" $item[$tmpkey]}
+                                        {if $mailbox_quota}
+                                            {assign "linktext" $item.quota_label}
+                                        {/if}
+                                        {if $mailbox_quota && !$item.quota_bar}
+                                            {call list_cell_link href=$linkto title=$linktitle text=$linktext}
                                         {else}
-                                            {assign var="quota_level" value="low"}
-                                        {/if}
-                                        {assign "quota_tooltip" ""}
-                                        {if $table == 'domain' && $key == 'total_quot' && isset($item.total_quota_used)}
-                                            {assign "quota_tooltip" "{$PALANG.quota_assigned}: {$linktext}\n{$PALANG.quota_used}: {$item.total_quota_used} MB"}
-                                        {/if}
-                                        <div class="quota_bar{if $item[$tmpkey] <= -1 && !($table == 'domain' && (($key == 'aliases_quot' && $item.aliases == 0) || ($key == 'mailboxes_quot' && $item.mailboxes == 0) || ($key == 'total_quot' && $item.quota == 0)))} quota_no_border{/if}"{if $quota_tooltip != ''} title="{$quota_tooltip}"{/if}>
-                                            {if $item[$tmpkey] > -1}
-                                                <span class="quota_fill quota_{$quota_level}" style="width:{$item[$tmpkey]}%;"></span>
-                                                <span class="quota_label quota_text_{$quota_level}">{call list_cell_link href=$linkto title=$linktitle text=$linktext}</span>
+                                            {assign var="quota_fill" value=($quota_percent > -1 || ($mailbox_quota && $quota_percent === ''))}
+                                            {if $quota_percent > $CONF.quota_level_high_pct}
+                                                {assign var="quota_level" value="high"}
+                                            {elseif $quota_percent > $CONF.quota_level_med_pct}
+                                                {assign var="quota_level" value="mid"}
                                             {else}
-                                                <span class="quota_label">{if $table == 'domain' && $key == 'total_quot' && $item.quota == 0 && $CONF.used_quotas === YES && isset($item.total_quota_used)}{$item.total_quota_used} / &infin;{else}{call list_cell_link href=$linkto title=$linktitle text=$linktext}{/if}</span>
+                                                {assign var="quota_level" value="low"}
                                             {/if}
-                                        </div>
+                                            {assign "quota_tooltip" ""}
+                                            {if $table == 'domain' && $key == 'total_quot' && isset($item.total_quota_used)}
+                                                {assign "quota_tooltip" "{$PALANG.quota_assigned}: {$linktext}\n{$PALANG.quota_used}: {$item.total_quota_used} MB"}
+                                            {/if}
+                                            <div class="quota_bar{if !$quota_fill && !$mailbox_quota && !($table == 'domain' && (($key == 'aliases_quot' && $item.aliases == 0) || ($key == 'mailboxes_quot' && $item.mailboxes == 0) || ($key == 'total_quot' && $item.quota == 0)))} quota_no_border{/if}"{if $quota_tooltip != ''} title="{$quota_tooltip}"{/if}>
+                                                {if $quota_fill}
+                                                    <span class="quota_fill quota_{$quota_level}" style="width:{$quota_percent}%;"></span>
+                                                    <span class="quota_label quota_text_{$quota_level}">{call list_cell_link href=$linkto title=$linktitle text=$linktext}</span>
+                                                {else}
+                                                    <span class="quota_label">{if $table == 'domain' && $key == 'total_quot' && $item.quota == 0 && $CONF.used_quotas === YES && isset($item.total_quota_used)}{$item.total_quota_used} / &infin;{else}{call list_cell_link href=$linkto title=$linktitle text=$linktext}{/if}</span>
+                                                {/if}
+                                            </div>
+                                        {/if}
 
                                     {elseif $field.type == 'txtl'}
                                         {foreach key=key2 item=field2 from=$item.$key}{$field2}<br>{/foreach}
@@ -325,7 +311,7 @@
                 {if isset($fDomain)}
                     {assign var=tmpdomain value="&domain={$fDomain|escape:url}"} {* plain '&' - escaped on output *}
                 {/if}
-                <a href="{if $mailbox_overview}{#url_create_mailbox#}&amp;domain={$fDomain|escape:url}{else}edit.php?table={$table|escape:"url"}{$tmpdomain}{/if}" role="button"
+                <a href="edit.php?table={$table|escape:"url"}{$tmpdomain}" role="button"
                     class="btn btn-secondary"><span
                             class="bi bi-plus-circle"
                             aria-hidden="true"></span> {$PALANG.{$formconf.create_button}}</a>

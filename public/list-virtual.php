@@ -353,18 +353,28 @@ if (isset($limit)) {
     }
 }
 
+$used_quotas = Config::bool('used_quotas');
 foreach ($tMailbox as &$mailbox) {
     $mailbox['status'] = gen_show_status($mailbox['username'], $list_domains);
     // The query is already restricted to the authenticated administrator's domains.
     $mailbox['_can_edit'] = true;
     $mailbox['_can_delete'] = true;
     $mailbox['_active'] = $mailbox['active'] == 1 ? $PALANG['YES'] : $PALANG['NO'];
-    $mailbox['quota_current'] = isset($mailbox['current']) ? divide_quota($mailbox['current']) : Config::Lang('unknown');
-    $mailbox['quota_limit'] = isset($mailbox['quota']) ? divide_quota($mailbox['quota']) : Config::Lang('unknown');
-    $mailbox['quota_percent'] = null;
-    if (isset($mailbox['quota'], $mailbox['current'])) {
+    $quota = $mailbox['quota'] ?? null;
+    $quota_limit = isset($mailbox['quota']) ? divide_quota($quota) : Config::Lang('unknown');
+    $quota_current = isset($mailbox['current']) ? divide_quota($mailbox['current']) : Config::Lang('unknown');
+    $mailbox['quota_label'] = match (true) {
+        $quota < 0 => $PALANG['pOverview_disabled'],
+        $quota == 0 => $used_quotas ? "$quota_current / ∞" : '∞',
+        $used_quotas => "$quota_current / $quota_limit",
+        default => $quota_limit,
+    };
+    $mailbox['quota_bar'] = $quota == 0 || ($quota > 0 && $used_quotas);
+    // Unlimited quotas have no fill; a missing usage record keeps the empty width.
+    $mailbox['_quota_percent'] = $quota == 0 ? -1 : '';
+    if ($quota > 0 && $used_quotas && isset($mailbox['current'])) {
         /** @psalm-suppress InvalidOperand */
-        $mailbox['quota_percent'] = min(100, round(($mailbox['quota_current'] / max(1, $mailbox['quota_limit'])) * 100));
+        $mailbox['_quota_percent'] = min(100, round(($quota_current / max(1, $quota_limit)) * 100));
     }
 }
 unset($mailbox);
@@ -428,7 +438,7 @@ $mailbox_columns = [
     'username' => [$PALANG['pOverview_mailbox_username'], true, 'text'],
     'goto_other' => [$PALANG['to'], $display_mailbox_aliases, 'text'],
     'name' => [$PALANG['name'], true, 'text'],
-    'quota' => [$PALANG['pOverview_mailbox_quota'], $CONF['quota'] === 'YES', 'text'],
+    'quota' => [$PALANG['pOverview_mailbox_quota'], $CONF['quota'] === 'YES', 'quot'],
     'modified' => [$PALANG['last_modified'], true, 'text'],
     'password_expiration' => [$PALANG['password'], $password_expiration, 'text'],
     'active' => [$PALANG['active'], true, 'bool'],
@@ -458,7 +468,6 @@ if ($password_expiration_never_label === '') {
 }
 $smarty->assign('password_expiration_on_label', $password_expiration_on_label);
 $smarty->assign('password_expiration_never_label', $password_expiration_never_label);
-$smarty->assign('boolconf_used_quotas', Config::bool('used_quotas'));
 if (isset($_GET ['tab'])) {
     $_SESSION ['tab'] = $_GET ['tab'];
 }

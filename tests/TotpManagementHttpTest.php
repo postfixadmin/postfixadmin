@@ -184,8 +184,14 @@ class TotpManagementHttpTest extends TestCase
         [$status, $body] = $this->request($path . '&limit=0');
         self::assertSame(200, $status, $body);
         self::assertStringContainsString('<th scope="col" class="list-col-mfa">MFA</th>', $body);
+        self::assertStringContainsString('href="edit.php?table=mailbox&amp;domain=' . self::DOMAIN . '"', $body);
         self::assertDoesNotMatchRegularExpression('/<td class="list-col-mfa">\s*YES\s*<\/td>/', $body);
         self::assertStringNotContainsString(self::SECRET, $body);
+        self::assertStringContainsString('id="mailbox_table"', $body);
+        [$status, $body] = $this->request('/list.php?table=mailbox');
+        self::assertSame(200, $status, $body);
+        self::assertStringContainsString('id="admin_table"', $body);
+        self::assertStringNotContainsString('id="mailbox_table"', $body);
         [$status, $body] = $this->request($path . '&limit=2');
         self::assertSame(200, $status, $body);
         self::assertMatchesRegularExpression('/<td class="list-col-mfa">\s*YES\s*<\/td>/', $body);
