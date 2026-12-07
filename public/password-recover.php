@@ -1,1 +1,6 @@
-users/password-recover.php
+<?php
+
+require_once __DIR__ . '/common.php';
+
+$context = 'admin';
+require __DIR__ . '/../password-recover.php';
