@@ -13,8 +13,9 @@
                     {if $table == 'foo' && $key == 'bar'}
                         <div class="mb-3">Special handling (complete table row) for {$table} / {$key}</div>
                     {else}
-                        <div class="mb-3 {if $fielderror.{$key}}is-invalid{/if}">
-                            <label class="col-md-4" for="{$key}">{$field.label}</label>
+                        <div class="mb-3 {if $fielderror.{$key}}is-invalid{/if}{if $allow_domain_alias_handoff|default:false} row{/if}"
+                             {if ($allow_domain_alias_handoff|default:false) && $key != 'domain'}data-domain-creation-option{/if}>
+                            <label class="col-md-4" for="{if $key == 'alias_domain' && ($allow_new_alias_source|default:false) && $create_alias_source}new-alias-source{else}{$key}{/if}"{if $key == 'alias_domain' && ($allow_new_alias_source|default:false)} id="alias-domain-source-label"{/if}>{$field.label}</label>
                             <div class="col-md-6 col-sm-8">
                                 {if $field.editable == 0}
                                     {if $field.type == 'totp'}
@@ -40,6 +41,19 @@
                                                 <input type="checkbox" value='1'
                                                        name="value[{$key}]"{if {$value_{$key}} == 1} checked="checked"{/if}/>
                                             </label></div>
+                                    {elseif $field.type == 'enum' && $key == 'alias_domain' && ($allow_new_alias_source|default:false)}
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" name="create_alias_source"
+                                                   id="create-alias-source" value="1"{if $create_alias_source} checked{/if}/>
+                                            <label class="form-check-label" for="create-alias-source">{$PALANG.create_alias_domain_source}</label>
+                                        </div>
+                                        <select class="form-select{if $create_alias_source} d-none{/if}" name="value[{$key}]" id="{$key}"
+                                                aria-labelledby="alias-domain-source-label"{if $create_alias_source} hidden disabled{/if}>
+                                            {html_options output=$field.options values=$field.options selected=$value_{$key}}
+                                        </select>
+                                        <input class="form-control{if !$create_alias_source} d-none{/if}" type="text" name="new_alias_source" id="new-alias-source"
+                                               aria-labelledby="alias-domain-source-label" value="{$new_alias_source}"
+                                               {if $create_alias_source}required{else}hidden disabled{/if}/>
                                     {elseif $field.type == 'enum'}
                                         <select class="form-select" name="value[{$key}]" id="{$key}">
                                             {html_options output=$struct.{$key}.options values=$struct.{$key}.options selected=$value_{$key}}
@@ -85,6 +99,7 @@
                                                   name="value[{$key}]">{$value_{$key}}</textarea>
                                     {else}
                                         <input class="form-control" type="text" name="value[{$key}]"
+                                               {if ($allow_domain_alias_handoff|default:false) && $key == 'domain'}id="domain"{/if}
                                                value="{$value_{$key}}"/>
                                     {/if}
                                 {/if}
@@ -117,6 +132,15 @@
                         </div>
                     {/if}
 
+                    {if ($allow_domain_alias_handoff|default:false) && $key == 'domain'}
+                        <div class="row align-items-center mb-3">
+                            <label class="col-md-4" for="domain-as-alias">{$PALANG.create_domain_as_alias}</label>
+                            <div class="col-md-6 col-sm-8">
+                                <input class="form-check-input" type="checkbox" name="domain_as_alias"
+                                       id="domain-as-alias" value="1"/>
+                            </div>
+                        </div>
+                    {/if}
                 {/if}
             {/foreach}
 
@@ -125,7 +149,13 @@
             <div class="btn-toolbar" role="toolbar">
                 <div class="btn-group float-end">
                     <button class="btn btn-primary" type="submit" name="submit">
-                        <span class="bi bi-pencil" aria-hidden="true"></span> {$submitbutton}
+                        <span class="bi bi-pencil" aria-hidden="true"></span>
+                        {if $allow_domain_alias_handoff|default:false}
+                            <span id="domain-save-caption">{$submitbutton}</span>
+                            <span id="domain-continue-caption" class="d-none">{$PALANG.continue}</span>
+                        {else}
+                            {$submitbutton}
+                        {/if}
                     </button>
                     <a class="btn btn-secondary" href="{$cancel_url}">{$PALANG.cancel}</a>
                 </div>
@@ -145,6 +175,43 @@
 {/if}
 
 <script type="text/javascript">
+    {if $allow_new_alias_source|default:false}
+    const createAliasSource = document.getElementById('create-alias-source');
+    const existingAliasSource = document.getElementById('alias_domain');
+    const newAliasSource = document.getElementById('new-alias-source');
+    const aliasSourceLabel = document.getElementById('alias-domain-source-label');
+
+    createAliasSource.addEventListener('change', () => {
+        const create = createAliasSource.checked;
+        existingAliasSource.hidden = existingAliasSource.disabled = create;
+        newAliasSource.hidden = newAliasSource.disabled = !create;
+        existingAliasSource.classList.toggle('d-none', create);
+        newAliasSource.classList.toggle('d-none', !create);
+        newAliasSource.required = create;
+        aliasSourceLabel.htmlFor = create ? newAliasSource.id : existingAliasSource.id;
+    });
+    {/if}
+
+    {if $allow_domain_alias_handoff|default:false}
+    const domainAsAlias = document.getElementById('domain-as-alias');
+    const domainOptions = domainAsAlias.form.querySelectorAll('[data-domain-creation-option]');
+    const domainInputs = domainAsAlias.form.querySelectorAll(
+        '[data-domain-creation-option] :is(input, select, textarea, button):enabled'
+    );
+    const domainSaveCaption = document.getElementById('domain-save-caption');
+    const domainContinueCaption = document.getElementById('domain-continue-caption');
+
+    const updateDomainForm = () => {
+        const asAlias = domainAsAlias.checked;
+        domainOptions.forEach(option => option.classList.toggle('d-none', asAlias));
+        domainInputs.forEach(input => { input.disabled = asAlias; });
+        domainSaveCaption.classList.toggle('d-none', asAlias);
+        domainContinueCaption.classList.toggle('d-none', !asAlias);
+    };
+    domainAsAlias.addEventListener('change', updateDomainForm);
+    updateDomainForm();
+    {/if}
+
     function searchDomains() {
         input = document.getElementById("id_searchDomains").value.toLowerCase();
         ul = document.getElementById("domainsList");

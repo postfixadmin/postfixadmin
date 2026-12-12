@@ -9,6 +9,11 @@
 Changes in 'master' (not in a release yet) (20XX/XX/XX)
 --------------------------
 
+   - Let global administrators opt in to creating a source domain when adding a domain alias.
+     The source and link are saved together, using the usual domain defaults
+     without default mail aliases. The domain post-creation script runs after
+     both records are committed. The Add Domain form can also continue to the
+     alias form with the source name prefilled before anything is saved.
    - Restore line breaks in localized delete confirmation dialogs.
    - Remove the unused bundled jQuery 3.7.0 file.
    - Restore mailbox search highlighting and status legend rendering with Smarty auto-escaping.
