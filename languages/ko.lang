@@ -142,6 +142,7 @@ $PALANG['pDelete_alias_error'] = '별칭(포워딩)을 삭제할 수 없습니�
 $PALANG['pCreate_alias_domain_welcome'] = '한 도메인의 이메일 주소를 다른 도메인으로 그대로 미러링합니다.';
 $PALANG['pCreate_alias_domain_alias'] = '별칭 도메인';
 $PALANG['pCreate_alias_domain_alias_text'] = '메일을 수신할 도메인입니다.';
+$PALANG['alias_domain_source_hint'] = 'Choose an existing source domain or enter a new domain name.'; # XXX
 $PALANG['pCreate_alias_domain_target'] = '대상 도메인';
 $PALANG['pCreate_alias_domain_target_text'] = '메일이 최종 전달(포워딩)될 도메인입니다.';
 $PALANG['pCreate_alias_domain_error1'] = '선택한 구성을 생성할 권한이 없습니다.';

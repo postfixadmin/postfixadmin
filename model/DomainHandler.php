@@ -259,6 +259,19 @@ class DomainHandler extends PFAHandler
     }
 
 
+    public function prepareAliasSource(string $domain): bool
+    {
+        if (!$this->new || !$this->is_superadmin || !$this->init($domain) || !$this->set(['default_aliases' => 0])) {
+            return false;
+        }
+
+        // A structure hook can make the checkbox read-only or change its default.
+        if (isset($this->struct['default_aliases'])) {
+            $this->values['default_aliases'] = 0;
+        }
+        return true;
+    }
+
     protected function preSave(): bool
     {
         # TODO: is this function superfluous? _can_edit should already cover this
@@ -275,7 +288,7 @@ class DomainHandler extends PFAHandler
      */
     protected function postSave(): bool
     {
-        if ($this->new && $this->values['default_aliases']) {
+        if ($this->new && !empty($this->values['default_aliases'])) {
             foreach (Config::read_array('default_aliases') as $address => $goto) {
                 $address = $address . "@" . $this->id;
                 # if $goto doesn't contain @, let the alias point to the same domain

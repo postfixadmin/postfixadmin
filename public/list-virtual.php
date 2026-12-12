@@ -133,9 +133,10 @@ if (Config::bool('alias_domain')) {
 
     # hide create button if all domains (of this admin) are already used as alias domains
     $handler->getList("");
-    if (count($handler->result()) + 1 >= count($list_domains)) {
+    $minimum_domains = authentication_has_role('global-admin') ? 1 : 2;
+    if (count($list_domains) - count($handler->result()) < $minimum_domains) {
         $aliasdomain_data['msg']['can_create'] = 0;
-    } # all domains (of this admin) are already alias domains
+    }
 
     # get the really requested list
     if (count($search) == 0) {

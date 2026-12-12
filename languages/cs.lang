@@ -141,6 +141,7 @@ $PALANG['pDelete_alias_error'] = 'Nelze odstranit přesměrování ';
 $PALANG['pCreate_alias_domain_welcome'] = 'Použít adresy jedné z domén pro druhou.';
 $PALANG['pCreate_alias_domain_alias'] = 'Přesměrovaná doména';
 $PALANG['pCreate_alias_domain_alias_text'] = 'Doména, na kterou jsou mailové zprávy zasílány.';
+$PALANG['alias_domain_source_hint'] = 'Choose an existing source domain or enter a new domain name.'; # XXX
 $PALANG['pCreate_alias_domain_target'] = 'Cílová doména';
 $PALANG['pCreate_alias_domain_target_text'] = 'Doména, na kterou jsou mailové zprávy přesměrovány.';
 $PALANG['pCreate_alias_domain_error1'] = 'Nemáte oprávnění vytvořit zvolenou konfiguraci.';

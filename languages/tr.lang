@@ -133,6 +133,7 @@ $PALANG['pDelete_alias_error'] = 'Yönlendirme silinemedi ';
 $PALANG['pCreate_alias_domain_welcome'] = 'Bir domaininizin, bir diğerine yansıyan adresleri.';
 $PALANG['pCreate_alias_domain_alias'] = 'Domain Aliasları';
 $PALANG['pCreate_alias_domain_alias_text'] = 'Gelen e-postaların domain adresi.';
+$PALANG['alias_domain_source_hint'] = 'Choose an existing source domain or enter a new domain name.'; # XXX
 $PALANG['pCreate_alias_domain_target'] = 'Hedef Domain';
 $PALANG['pCreate_alias_domain_target_text'] = 'E-postaların gideceği domain adresi.';
 $PALANG['pCreate_alias_domain_error1'] = 'Seçtiğiniz konfigürasyonu oluşturma yetkiniz yok.';

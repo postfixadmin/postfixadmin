@@ -40,6 +40,12 @@
                                                 <input type="checkbox" value='1'
                                                        name="value[{$key}]"{if {$value_{$key}} == 1} checked="checked"{/if}/>
                                             </label></div>
+                                    {elseif $field.type == 'enum' && $key == 'alias_domain' && ($allow_new_alias_source|default:false)}
+                                        <input class="form-control" type="text" name="value[{$key}]" id="{$key}"
+                                               value="{$value_{$key}}" list="alias-domain-sources" required/>
+                                        <datalist id="alias-domain-sources">
+                                            {html_options output=$field.options values=$field.options}
+                                        </datalist>
                                     {elseif $field.type == 'enum'}
                                         <select class="form-select" name="value[{$key}]" id="{$key}">
                                             {html_options output=$struct.{$key}.options values=$struct.{$key}.options selected=$value_{$key}}
