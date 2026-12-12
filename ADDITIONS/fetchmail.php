@@ -33,6 +33,7 @@ const DEFAULTS = [
     'dovecot_deliver' => '/usr/lib/dovecot/deliver',
     'fetchmail_binary' => '/usr/bin/fetchmail',
     'postfixadmin_root' => '',
+    'allowed_endpoints' => '',
 ];
 
 function arguments(array $argv): array
@@ -156,6 +157,7 @@ function postfixAdminDatabase(string $root): array
     $settings = [
         'db_type' => $type,
         'fetchmail_binary' => (string) ($configuration['fetchmail_binary'] ?? DEFAULTS['fetchmail_binary']),
+        'allowed_endpoints' => (string) ($configuration['fetchmail_allowed_endpoints'] ?? ''),
         'require_validation' => validationRequired($configuration['fetchmail_validation_enabled'] ?? false) ? 'YES' : 'NO',
         'db_table' => (string) ($configuration['database_prefix'] ?? '') . (string) ($mapping['fetchmail'] ?? 'fetchmail'),
     ];
@@ -478,20 +480,33 @@ function enabled(mixed $value): bool
     return in_array($value, [true, 1, '1', 't', 'true'], true);
 }
 
+function ruleAllowed(array $rule, string $allowedEndpoints): bool
+{
+    $server = strtolower((string) ($rule['src_server'] ?? ''));
+    $port = (string) ($rule['src_port'] ?? '');
+    if (!preg_match('/\A[a-z0-9-]+(?:\.[a-z0-9-]+)+\z/', $server)
+        || filter_var($server, FILTER_VALIDATE_IP) !== false || !validPort($port)
+        || ($rule['extra_options'] ?? '') !== ''
+        || !in_array($rule['mda'] ?? null, [null, '', 'dovecot'], true)) {
+        return false;
+    }
+
+    $endpoints = array_map('trim', explode(',', strtolower($allowedEndpoints)));
+
+    return in_array($server . ':' . (int) $port, $endpoints, true);
+}
+
 function fetchmailConfig(array $rule, array $settings, string $password): string
 {
     $protocol = strtoupper((string) $rule['protocol']);
     if (!preg_match('/^[A-Z0-9-]+$/D', $protocol)) {
         throw new RuntimeException('Invalid protocol');
     }
-    $port = (string) $rule['src_port'];
-    $poll = 'poll ' . quoteValue((string) $rule['src_server']) . " with proto $protocol";
-    if ($port !== '' && $port !== '0') {
-        if (!validPort($port)) {
-            throw new RuntimeException('Invalid source port');
-        }
-        $poll .= " service $port";
+    if (!ruleAllowed($rule, $settings['allowed_endpoints'])) {
+        throw new RuntimeException('Fetchmail destination or execution options are not authorized');
     }
+    $port = (int) $rule['src_port'];
+    $poll = 'poll ' . quoteValue(strtolower((string) $rule['src_server'])) . " with proto $protocol service $port";
     $user = 'user ' . quoteValue((string) $rule['src_user']) . ' there with password ' . quoteValue($password);
     if ($rule['src_folder'] !== null && $rule['src_folder'] !== '') {
         $user .= ' folder ' . quoteValue((string) $rule['src_folder']);
@@ -506,8 +521,6 @@ function fetchmailConfig(array $rule, array $settings, string $password): string
         // Reject percent directives before Fetchmail hands the MDA command to a shell.
         $command = escapeshellarg($binary) . ' -d ' . escapeshellarg($mailbox);
         $user .= ' mda ' . quoteValue($command);
-    } elseif (!empty($rule['mda'])) {
-        $user .= ' mda ' . $rule['mda'];
     }
     $user .= ' is ' . quoteValue($mailbox) . ' here';
     foreach (['keep' => 'keep', 'fetchall' => 'fetchall', 'usessl' => 'ssl', 'sslcertck' => 'sslcertck'] as $column => $flag) {
@@ -520,9 +533,6 @@ function fetchmailConfig(array $rule, array $settings, string $password): string
     }
     if (!empty($rule['sslfingerprint'])) {
         $user .= ' sslfingerprint ' . quoteValue((string) $rule['sslfingerprint']);
-    }
-    if (!empty($rule['extra_options'])) {
-        $user .= ' ' . $rule['extra_options'];
     }
 
     return "set postmaster \"postmaster\"\nset nobouncemail\nset no spambounce\nset properties \"\"\nset syslog\n\n"
@@ -722,11 +732,11 @@ function classifyValidationFailure(int $code, string $diagnostic): string
     return $code >= 0 && $code <= 255 ? $cause . ':' . $code : $cause;
 }
 
-function checkConnection(array $rule, string $binary = '/usr/bin/fetchmail'): string
+function checkConnection(array $rule, string $binary, string $allowedEndpoints): string
 {
-    if (!in_array(strtoupper((string) $rule['protocol']), ['IMAP', 'POP3'], true)
+    if (!ruleAllowed($rule, $allowedEndpoints)
+        || !in_array(strtoupper((string) $rule['protocol']), ['IMAP', 'POP3'], true)
         || !in_array(strtolower((string) ($rule['src_auth'] ?? '')), ['', 'password', 'any'], true)
-        || !empty($rule['extra_options'])
         || (strtoupper((string) $rule['protocol']) === 'POP3' && !empty($rule['src_folder']))) {
         return 'unsupported';
     }
@@ -755,7 +765,7 @@ function checkConnection(array $rule, string $binary = '/usr/bin/fetchmail'): st
         $rule['fetchall'] = false;
         $rule['keep'] = true;
         $rule['sslcertck'] = true;
-        $configuration = fetchmailConfig($rule, DEFAULTS, $password);
+        $configuration = fetchmailConfig($rule, ['allowed_endpoints' => $allowedEndpoints] + DEFAULTS, $password);
         $configuration = str_replace("set syslog\n", '', $configuration);
         if (!chmod($path, 0600) || file_put_contents($path, $configuration) !== strlen($configuration)) {
             return 'error';

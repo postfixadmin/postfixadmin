@@ -72,6 +72,23 @@ The existing MTA and Dovecot delivery modes are available. The custom MDA and
 extra options fields contain raw Fetchmail configuration. Enable their editing
 only for trusted users.
 
+## Authorize destinations for the PHP runner
+
+Set `$CONF['fetchmail_allowed_endpoints']` in `config.local.php` to a
+comma-separated list of approved DNS names and explicit ports, such as
+`imap.example.org:993,pop.example.org:995`. Use `allowed_endpoints` in the
+runner INI for a standalone installation. If the INI overrides the shared
+setting, configure both lists consistently. Set the source port explicitly on
+each rule. An empty list blocks validation and polling.
+
+Enforce the permitted destination IP addresses and ports with outbound
+network rules for both the PHP web service and the polling process. The
+allowlist checks names and ports, and Fetchmail resolves the names at
+connection time. The PHP runner rejects raw options and arbitrary MDA
+commands. It supports the built-in `dovecot` delivery mode using the
+administrator-configured `dovecot_deliver` executable. These restrictions
+apply to the PHP runner. The parallel Perl runner has its own behavior.
+
 ## Validate a connection from the administration list
 
 After applying the database revision that adds `fetchmail.validation_state`,

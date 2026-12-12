@@ -16,6 +16,42 @@ final class FetchmailPhpRunnerTest extends TestCase
         self::assertSame('dns:11', \PostfixAdmin\Fetchmail\classifyValidationFailure(11, ''));
     }
 
+    public function testValidationAndPollingConfigurationEnforceTheSameRulePolicy(): void
+    {
+        $rule = [
+            'protocol' => 'IMAP', 'src_server' => 'IMAP.example.test', 'src_port' => '993',
+            'mailbox' => 'local@example.test', 'src_user' => 'remote', 'src_password' => base64_encode('fixture'),
+            'mda' => 'dovecot', 'src_folder' => '', 'keep' => false, 'fetchall' => false, 'usessl' => true,
+            'sslcertck' => true, 'sslcertpath' => '', 'sslfingerprint' => '', 'extra_options' => '',
+        ];
+        $settings = ['allowed_endpoints' => 'pop.example.test:995, IMAP.example.test:993', 'dovecot_deliver' => '/bin/true']
+            + \PostfixAdmin\Fetchmail\DEFAULTS;
+
+        // The executable is a local stand-in. These checks do not use the network.
+        self::assertSame('ok', \PostfixAdmin\Fetchmail\checkConnection($rule, '/bin/true', $settings['allowed_endpoints']));
+        $config = \PostfixAdmin\Fetchmail\fetchmailConfig($rule, $settings, 'fixture');
+        self::assertStringContainsString('poll "imap.example.test" with proto IMAP service 993', $config);
+        self::assertStringContainsString(" mda \"'/bin/true' -d 'local@example.test'\"", $config);
+
+        foreach ([
+            [['src_server' => 'other.example.test'], $settings['allowed_endpoints']],
+            [['src_port' => '995'], $settings['allowed_endpoints']],
+            [['src_port' => '0'], $settings['allowed_endpoints']],
+            [['extra_options' => 'keep'], $settings['allowed_endpoints']],
+            [['mda' => 'custom-delivery'], $settings['allowed_endpoints']],
+            [[], ''],
+        ] as [$changes, $endpoints]) {
+            $blocked = $changes + $rule;
+            self::assertSame('unsupported', \PostfixAdmin\Fetchmail\checkConnection($blocked, '/bin/true', $endpoints));
+            try {
+                \PostfixAdmin\Fetchmail\fetchmailConfig($blocked, ['allowed_endpoints' => $endpoints] + $settings, 'fixture');
+                self::fail('Polling must reject the same rule before starting Fetchmail');
+            } catch (RuntimeException $exception) {
+                self::assertSame('Fetchmail destination or execution options are not authorized', $exception->getMessage());
+            }
+        }
+    }
+
     public function testValidationPolicySelectsOnlyDueActiveValidatedRules(): void
     {
         if (!in_array('sqlite', PDO::getAvailableDrivers(), true)) {
@@ -41,6 +77,25 @@ final class FetchmailPhpRunnerTest extends TestCase
             $row = $database->query('SELECT active, validation_state FROM fetchmail WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
             self::assertSame(0, $row['active']);
             self::assertStringStartsWith('auth:', $row['validation_state']);
+
+            $database->exec("UPDATE fetchmail SET mailbox = 'local@example.test', src_server = 'imap.example.test',
+                src_user = 'remote', src_password = 'Zml4dHVyZQ==', src_folder = '', fetchall = 0, keep = 1,
+                protocol = 'IMAP', mda = '', extra_options = '', usessl = 1, sslcertck = 1, src_port = 993,
+                date = '2000-01-01', validation_state = 'ok:fixture', active = 1 WHERE id IN (1, 2)");
+            $database->exec("UPDATE fetchmail SET src_port = 995 WHERE id = 2");
+            $runDir = $path . '.run';
+            self::assertTrue(mkdir($runDir, 0700));
+            try {
+                $pollSettings = [
+                    'run_dir' => $runDir, 'fetchmail_binary' => '/bin/true', 'allowed_endpoints' => 'imap.example.test:993',
+                ] + $settings;
+                self::assertSame(1, \PostfixAdmin\Fetchmail\run($pollSettings));
+                self::assertNotSame('2000-01-01', $database->query('SELECT date FROM fetchmail WHERE id = 1')->fetchColumn());
+                self::assertSame('2000-01-01', $database->query('SELECT date FROM fetchmail WHERE id = 2')->fetchColumn());
+            } finally {
+                unlink($runDir . '/fetchmail-php.lock');
+                rmdir($runDir);
+            }
         } finally {
             unlink($path);
         }

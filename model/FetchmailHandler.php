@@ -149,7 +149,11 @@ class FetchmailHandler extends PFAHandler
         if ($row === null || $row['domain'] !== ($this->result['domain'] ?? null)) {
             return null;
         }
-        $status = \PostfixAdmin\Fetchmail\checkConnection($row, Config::read_string('fetchmail_binary'));
+        $status = \PostfixAdmin\Fetchmail\checkConnection(
+            $row,
+            Config::read_string('fetchmail_binary'),
+            Config::read_string('fetchmail_allowed_endpoints'),
+        );
         $table = table_by_key('fetchmail');
         $values = [
             'id' => $this->id,
