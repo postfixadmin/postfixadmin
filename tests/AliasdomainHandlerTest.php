@@ -19,12 +19,12 @@ class AliasdomainHandlerTest extends \PHPUnit\Framework\TestCase
         $this->checkNewSource(false);
     }
 
-    public function testDuplicateLinkRollsBackNewSourceWithoutRunningHook(): void
+    public function testFailedLinkRollsBackNewSourceWithoutRunningHook(): void
     {
         $this->checkNewSource(true);
     }
 
-    private function checkNewSource(bool $duplicateLink): void
+    private function checkNewSource(bool $failLink): void
     {
         $session = $_SESSION ?? [];
         $_SESSION['sessid']['roles'] = ['global-admin'];
@@ -41,6 +41,13 @@ class AliasdomainHandlerTest extends \PHPUnit\Framework\TestCase
             db_insert('domain', ['domain' => $target, 'description' => '', 'transport' => '', 'active' => true, 'backupmx' => false], ['created', 'modified'], true);
 
             $handler = new AliasdomainHandler(1);
+            self::assertTrue($handler->canCreateSource());
+            self::assertTrue($handler->init($source));
+            self::assertFalse($handler->set(['target_domain' => $target]));
+            self::assertFalse($handler->save());
+            self::assertNull(db_query_one('SELECT domain FROM ' . table_by_key('domain') . ' WHERE domain = :domain', ['domain' => $source]));
+
+            $handler = new AliasdomainHandler(1);
             self::assertTrue($handler->enableNewSource());
             self::assertTrue($handler->init(strtoupper($source)), implode(', ', $handler->errormsg));
             self::assertTrue($handler->set([
@@ -49,19 +56,28 @@ class AliasdomainHandlerTest extends \PHPUnit\Framework\TestCase
                 'active' => 0,
             ]), implode(', ', $handler->errormsg));
 
-            if ($duplicateLink) {
-                // Simulate another writer winning the unique key after validation.
-                db_insert('alias_domain', ['alias_domain' => $source, 'target_domain' => $target, 'description' => ''], ['created', 'modified'], true);
+            if ($failLink) {
+                if (db_pgsql()) {
+                    // PostgreSQL enforces a foreign key to the target.
+                    db_delete('domain', 'domain', $target);
+                } else {
+                    // Simulate another writer winning the unique key after validation.
+                    db_insert('alias_domain', ['alias_domain' => $source, 'target_domain' => $target, 'description' => ''], ['created', 'modified'], true);
+                }
             }
 
-            self::assertSame(!$duplicateLink, $handler->save());
+            self::assertSame(!$failLink, $handler->save());
             $domain = db_query_one('SELECT * FROM ' . table_by_key('domain') . ' WHERE domain = :domain', ['domain' => $source]);
             $link = db_query_one('SELECT * FROM ' . table_by_key('alias_domain') . ' WHERE alias_domain = :domain', ['domain' => $source]);
 
-            if ($duplicateLink) {
+            if ($failLink) {
                 self::assertNull($domain);
                 self::assertSame('', file_get_contents($marker));
-                self::assertSame('', $link['description']);
+                if (db_pgsql()) {
+                    self::assertNull($link);
+                } else {
+                    self::assertSame('', $link['description']);
+                }
             } else {
                 self::assertSame($source, $domain['domain']);
                 self::assertSame((int)Config::read('mailboxes'), (int)$domain['mailboxes']);

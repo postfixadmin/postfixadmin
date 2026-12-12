@@ -23,7 +23,7 @@ class EditFormNavigationTest extends TestCase
         self::assertStringContainsString('type="submit" name="submit"', $html);
     }
 
-    public function testAliasDomainSourceControlUsesDatalistOnlyWhenCreationIsAllowed(): void
+    public function testAliasDomainSourceControlRequiresAnExplicitOptIn(): void
     {
         $smarty = new \Smarty\Smarty();
         $smarty->setEscapeHtml(true);
@@ -38,19 +38,29 @@ class EditFormNavigationTest extends TestCase
             'table' => 'aliasdomain', 'formtitle' => 'Add domain alias', 'submitbutton' => 'Add',
             'struct' => ['alias_domain' => $source], 'fielderror' => ['alias_domain' => 'Invalid domain'],
             'value_alias_domain' => 'existing.example', 'cancel_url' => 'list-virtual.php',
-            'PALANG' => ['cancel' => 'Cancel'],
+            'PALANG' => ['cancel' => 'Cancel', 'create_alias_domain_source' => 'Create source domain'],
+            'create_alias_source' => false, 'new_alias_source' => '',
         ]);
 
         $smarty->assign('allow_new_alias_source', true);
         $html = $smarty->fetch('editform.tpl');
-        self::assertStringContainsString('list="alias-domain-sources"', $html);
-        self::assertStringContainsString('<option value="existing.example">existing.example</option>', $html);
+        self::assertStringContainsString('id="create-alias-source" value="1"/>', $html);
+        self::assertStringContainsString('<select class="form-select" name="value[alias_domain]"', $html);
+        self::assertMatchesRegularExpression('/name="new_alias_source"[^>]+hidden disabled/', $html);
+
+        $smarty->assign('create_alias_source', true);
+        $smarty->assign('new_alias_source', 'new.example');
+        $html = $smarty->fetch('editform.tpl');
+        self::assertStringContainsString('id="create-alias-source" value="1" checked', $html);
+        self::assertMatchesRegularExpression('/name="value\[alias_domain\]"[^>]+hidden disabled/', $html);
+        self::assertMatchesRegularExpression('/name="new_alias_source"[^>]+value="new.example"\s+required/', $html);
         self::assertStringContainsString('text-danger">Invalid domain', $html);
 
         $smarty->assign('allow_new_alias_source', false);
         $html = $smarty->fetch('editform.tpl');
         self::assertStringContainsString('<select class="form-select" name="value[alias_domain]"', $html);
-        self::assertStringNotContainsString('<datalist', $html);
+        self::assertStringNotContainsString('name="create_alias_source"', $html);
+        self::assertStringNotContainsString('name="new_alias_source"', $html);
     }
 
     public function testMailComposersCanBeAbandonedWithoutSubmitting(): void

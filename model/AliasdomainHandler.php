@@ -15,12 +15,17 @@ class AliasdomainHandler extends PFAHandler
     private bool $allowNewSource = false;
     private ?DomainHandler $newSource = null;
 
+    public function canCreateSource(): bool
+    {
+        return $this->new && $this->is_superadmin && Config::bool('alias_domain')
+            && $this->struct['alias_domain']['type'] === 'enum'
+            && $this->struct['alias_domain']['editable']
+            && $this->struct['alias_domain']['display_in_form'];
+    }
+
     public function enableNewSource(): bool
     {
-        $this->allowNewSource = $this->new && $this->is_superadmin && Config::bool('alias_domain');
-        if ($this->allowNewSource && $this->struct['alias_domain']['desc'] === Config::lang('pCreate_alias_domain_alias_text')) {
-            $this->struct['alias_domain']['desc'] = Config::lang('alias_domain_source_hint');
-        }
+        $this->allowNewSource = $this->canCreateSource();
         return $this->allowNewSource;
     }
 
@@ -71,7 +76,7 @@ class AliasdomainHandler extends PFAHandler
         $this->newSource = null;
         $success = parent::init($id);
         if ($success) {
-            if (count($this->struct['alias_domain']['options']) == 0 && $this->new && !$this->allowNewSource) {
+            if (count($this->struct['alias_domain']['options']) == 0 && $this->new && !$this->canCreateSource()) {
                 $this->errormsg[] = Config::lang('pCreate_alias_domain_error4');
                 return false;
             }
@@ -119,14 +124,8 @@ class AliasdomainHandler extends PFAHandler
 
     protected function validate_new_id()
     {
-        if (!$this->allowNewSource || $this->id === '' || in_array($this->id, $this->struct['alias_domain']['options'], true)) {
+        if (!$this->allowNewSource) {
             return true;
-        }
-
-        // An existing but ineligible domain cannot be created through this form.
-        if (in_array($this->id, $this->allowed_domains, true)) {
-            $this->errormsg['alias_domain'] = Config::lang_f('invalid_value_given', 'alias_domain');
-            return false;
         }
 
         $domain = new DomainHandler(1, $this->admin_username, $this->is_admin);
@@ -139,16 +138,6 @@ class AliasdomainHandler extends PFAHandler
 
         $this->newSource = $domain;
         return true;
-    }
-
-    public function prefill($field, $val)
-    {
-        if ($this->allowNewSource && $field === 'alias_domain'
-            && !in_array($val, $this->struct['alias_domain']['options'], true)) {
-            return;
-        }
-
-        parent::prefill($field, $val);
     }
 
     protected function _inp_enum($field, $val)

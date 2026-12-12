@@ -66,8 +66,10 @@ if (!empty($formconf['disable_edit_form'])) {
     throw new \InvalidArgumentException($handlerclass . ' can not be edited via edit.php');
 }
 
-$allow_new_alias_source = $handler instanceof AliasdomainHandler && $handler->enableNewSource();
+$allow_new_alias_source = $handler instanceof AliasdomainHandler && $handler->canCreateSource();
 $smarty->assign('allow_new_alias_source', $allow_new_alias_source);
+$smarty->assign('create_alias_source', false);
+$smarty->assign('new_alias_source', '');
 
 if ($new == 0 || $formconf['early_init']) {
     if (!$handler->init($edit)) {
@@ -188,8 +190,14 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         }
     }
 
-    if ($allow_new_alias_source && !is_string($values[$id_field])) {
-        $values[$id_field] = '';
+    if ($handler instanceof AliasdomainHandler && $new) {
+        if (safepost('create_alias_source') === '1' && $handler->enableNewSource()) {
+            $values[$id_field] = safepost('new_alias_source');
+            $smarty->assign('create_alias_source', true);
+            $smarty->assign('new_alias_source', $values[$id_field]);
+        } elseif (!is_string($values[$id_field] ?? null)) {
+            $values[$id_field] = '';
+        }
     }
 
     if (!$handler->init($values[$id_field])) {
