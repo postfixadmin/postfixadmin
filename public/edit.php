@@ -70,7 +70,6 @@ $allow_new_alias_source = $handler instanceof AliasdomainHandler && $handler->ca
 $smarty->assign('allow_new_alias_source', $allow_new_alias_source);
 $smarty->assign('create_alias_source', false);
 $smarty->assign('new_alias_source', '');
-
 if ($new == 0 || $formconf['early_init']) {
     if (!$handler->init($edit)) {
         if (count($handler->errormsg) == 0) {
@@ -85,8 +84,18 @@ if ($new == 0 || $formconf['early_init']) {
 
 $form_fields = $handler->getStruct();
 $id_field = $handler->getId_field();
+$allow_domain_alias_handoff = $handler instanceof DomainHandler && $new
+    && authentication_has_role('global-admin') && Config::bool('alias_domain')
+    && !empty($form_fields['domain']['editable']) && !empty($form_fields['domain']['display_in_form']);
+$smarty->assign('allow_domain_alias_handoff', $allow_domain_alias_handoff);
 
 if ($_SERVER['REQUEST_METHOD'] == "GET") {
+    if ($allow_new_alias_source && safeget('from_domain') === '1' && isset($_SESSION['aliasdomain_source_handoff'])) {
+        $smarty->assign('create_alias_source', true);
+        $smarty->assign('new_alias_source', $_SESSION['aliasdomain_source_handoff']);
+        unset($_SESSION['aliasdomain_source_handoff']);
+    }
+
     if ($new) { # new - prefill fields from URL parameters if allowed in $formconf['prefill']
         if (isset($formconf['prefill'])) {
             foreach ($formconf['prefill'] as $field) {
@@ -147,6 +156,18 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     if (isset($_POST['value']) && is_array($_POST['value'])) {
         $inp_values = $_POST['value'];
+    }
+
+    if ($handler instanceof DomainHandler && $new && safepost('domain_as_alias') === '1') {
+        if (!$allow_domain_alias_handoff) {
+            http_response_code(403);
+            exit(Config::lang('invalid_parameter'));
+        }
+
+        $domain = $inp_values['domain'] ?? '';
+        $_SESSION['aliasdomain_source_handoff'] = is_string($domain) ? $domain : '';
+        header('Location: edit.php?table=aliasdomain&from_domain=1', true, 303);
+        exit;
     }
 
     foreach ($form_fields as $key => $field) {

@@ -63,6 +63,41 @@ class EditFormNavigationTest extends TestCase
         self::assertStringNotContainsString('name="new_alias_source"', $html);
     }
 
+    public function testDomainAliasHandoffAppearsBetweenDomainAndNormalOptions(): void
+    {
+        $smarty = new \Smarty\Smarty();
+        $smarty->setEscapeHtml(true);
+        $smarty->setTemplateDir(__DIR__ . '/../templates');
+        $smarty->setCompileDir(sys_get_temp_dir());
+        $smarty->registerPlugin('function', 'CSRF_Token', static fn (): string => '');
+        $textField = ['type' => 'text', 'display_in_form' => 1, 'editable' => 1, 'desc' => ''];
+        $smarty->assign([
+            'table' => 'domain', 'formtitle' => 'Add Domain', 'submitbutton' => 'Add Domain',
+            'struct' => [
+                'domain' => ['label' => 'Domain'] + $textField,
+                'description' => ['label' => 'Description'] + $textField,
+            ],
+            'fielderror' => ['domain' => '', 'description' => ''], 'cancel_url' => 'list.php?table=domain',
+            'value_domain' => 'example.org', 'value_description' => 'Keep this',
+            'PALANG' => ['cancel' => 'Cancel', 'create_domain_as_alias' => 'Create as domain alias', 'continue' => 'Continue'],
+        ]);
+
+        $smarty->assign('allow_domain_alias_handoff', true);
+        $html = $smarty->fetch('editform.tpl');
+        self::assertMatchesRegularExpression(
+            '/name="value\[domain\]".*name="domain_as_alias".*data-domain-creation-option.*name="value\[description\]"/s',
+            $html
+        );
+        self::assertStringContainsString('id="domain-as-alias" value="1"/>', $html);
+        self::assertStringContainsString('id="domain-continue-caption" class="d-none">Continue', $html);
+
+        $smarty->assign('allow_domain_alias_handoff', false);
+        $html = $smarty->fetch('editform.tpl');
+        self::assertStringNotContainsString('name="domain_as_alias"', $html);
+        self::assertStringNotContainsString('id="domain-continue-caption"', $html);
+        self::assertStringContainsString('value="Keep this"', $html);
+    }
+
     public function testMailComposersCanBeAbandonedWithoutSubmitting(): void
     {
         foreach (['sendmail.tpl', 'broadcast-message.tpl'] as $template) {
