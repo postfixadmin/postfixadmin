@@ -9,6 +9,11 @@ require_once dirname(__DIR__) . '/model/FetchmailRunner.php';
 
 final class FetchmailPhpRunnerTest extends TestCase
 {
+    public function testStandaloneFetchmailScriptMatchesTheApplicationRunner(): void
+    {
+        self::assertFileEquals(dirname(__DIR__) . '/model/FetchmailRunner.php', dirname(__DIR__) . '/scripts/fetchmail.php');
+    }
+
     public function testConnectionOptionsEscapeQuotesForFetchmail(): void
     {
         self::assertSame('"-fixture\x22a\x5cb&$z"', \PostfixAdmin\Fetchmail\quoteValue('-fixture"a\b&$z'));

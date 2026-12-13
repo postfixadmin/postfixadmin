@@ -634,7 +634,7 @@ function main(array $argv): int
     try {
         $options = arguments($argv);
         if ($options['mode'] === 'help') {
-            fwrite(STDOUT, "Usage: php FetchmailRunner.php [--config PATH] [--check-dependencies | --check-config | --init-config [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
+            fwrite(STDOUT, "Usage: php fetchmail.php [--config PATH] [--check-dependencies | --check-config | --init-config [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
 
             return 0;
         }
