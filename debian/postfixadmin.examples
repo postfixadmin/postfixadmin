@@ -12,5 +12,4 @@ ADDITIONS/postfixadmin-mailbox-postdeletion.sh
 ADDITIONS/delete-mailq-by-domain.pl
 ADDITIONS/pfa_maildir_cleanup.pl
 ADDITIONS/fetchmail.pl
-ADDITIONS/fetchmail.php
 ADDITIONS/README.md

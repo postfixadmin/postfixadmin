@@ -20,7 +20,7 @@ class FetchmailHandler extends PFAHandler
 
         $extra = Config::intbool('fetchmail_extra_options');
         if ($this->validationEnabled()) {
-            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
+            require_once __DIR__ . '/FetchmailRunner.php';
         }
 
         $this->struct = array(
@@ -102,7 +102,7 @@ class FetchmailHandler extends PFAHandler
         $enabled = $this->validationEnabled();
         $current = $this->new ? [] : ($this->connectionRow() ?? []);
         if ($enabled || !empty($current['validation_state'])) {
-            require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
+            require_once __DIR__ . '/FetchmailRunner.php';
             $connection = $this->values;
             if (isset($connection['src_password'])) {
                 $connection['src_password'] = base64_encode((string) $connection['src_password']);

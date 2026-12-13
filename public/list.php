@@ -203,7 +203,7 @@ $smarty->assign('table', $table);
 if ($table === 'fetchmail') {
     $validation_enabled = $handler->validationEnabled();
     if ($validation_enabled) {
-        require_once dirname(__DIR__) . '/ADDITIONS/fetchmail.php';
+        require_once dirname(__DIR__) . '/model/FetchmailRunner.php';
         foreach ($items as &$item) {
             $state = (string) ($item['validation_state'] ?? '');
             $validationLabel = \PostfixAdmin\Fetchmail\validationLabel($state);

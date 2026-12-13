@@ -132,7 +132,11 @@ function postfixAdminDatabase(string $root): array
             $CONF = [];
             require $file;
 
-            return $CONF;
+            // The selected installation assigns the configuration at runtime.
+            /** @var mixed $loadedConfiguration */
+            $loadedConfiguration = $CONF;
+
+            return $loadedConfiguration;
         })($file);
     } catch (Throwable) {
         throw new RuntimeException('Cannot load the PostfixAdmin configuration at ' . $directory);
@@ -141,7 +145,7 @@ function postfixAdminDatabase(string $root): array
         if ($hadPrevious) {
             $GLOBALS['CONF'] = $previous;
         } else {
-            unset($GLOBALS['CONF']);
+            unset($GLOBALS['CONF']); // @phpstan-ignore unset.offset (Restore the original absence of this global.)
         }
     }
     if (!is_array($configuration)) {
@@ -375,6 +379,7 @@ final class Rules
             'Pg' => 'pgsql',
             'mysql' => 'mysql',
             'SQLite' => 'sqlite',
+            default => throw new RuntimeException('db_type must be Pg, mysql or SQLite'),
         };
         if (!in_array($driver, PDO::getAvailableDrivers(), true)) {
             throw new RuntimeException("PDO driver unavailable: $driver");
@@ -629,7 +634,7 @@ function main(array $argv): int
     try {
         $options = arguments($argv);
         if ($options['mode'] === 'help') {
-            fwrite(STDOUT, "Usage: fetchmail.php [--config PATH] [--check-dependencies | --check-config | --init-config [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
+            fwrite(STDOUT, "Usage: php FetchmailRunner.php [--config PATH] [--check-dependencies | --check-config | --init-config [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
 
             return 0;
         }
@@ -650,12 +655,12 @@ function main(array $argv): int
         }
 
         return run($settings);
-    } catch (\PDOException) {
-        $message = 'Cannot query the Fetchmail table';
-    } catch (RuntimeException $exception) {
-        $message = $exception->getMessage();
-    } catch (Throwable) {
-        $message = 'Unexpected Fetchmail runner error';
+    } catch (Throwable $exception) {
+        $message = match (true) {
+            $exception instanceof \PDOException => 'Cannot query the Fetchmail table',
+            $exception instanceof RuntimeException => $exception->getMessage(),
+            default => 'Unexpected Fetchmail runner error',
+        };
     }
     openlog('fetchmail-all', LOG_PID, LOG_MAIL);
     syslog(LOG_ERR, $message);

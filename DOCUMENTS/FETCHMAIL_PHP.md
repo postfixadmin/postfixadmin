@@ -7,7 +7,7 @@ process reads due rules and invokes the system Fetchmail executable. Install PHP
 CLI 8.2 or later, Fetchmail and the PDO driver for MySQL, PostgreSQL or SQLite.
 Use an unprivileged service account with a private writable runtime directory.
 
-Run `php ADDITIONS/fetchmail.php --check-dependencies` to check the Fetchmail
+Run `php model/FetchmailRunner.php --check-dependencies` to check the Fetchmail
 binary, PHP functions and PDO drivers before creating the INI. The default
 binary is `/usr/bin/fetchmail`. With an existing configuration, the command checks
 the configured binary and PDO driver, the runtime directory and a read-only
@@ -16,7 +16,7 @@ nonzero status until the configuration and dependencies are ready.
 
 ## Create or import the configuration
 
-Run `php ADDITIONS/fetchmail.php --init-config` to create
+Run `php model/FetchmailRunner.php --init-config` to create
 `/etc/postfixadmin/fetchmail.ini`. Use `--config PATH` to select a different
 destination. The command creates a private file and refuses to overwrite an
 existing file.
@@ -46,7 +46,7 @@ installation uses a different physical table name. The server database account
 needs SELECT and UPDATE on that table. Review `run_dir`, `fetchmail_binary` and
 `dovecot_deliver` for local paths.
 
-Run `php ADDITIONS/fetchmail.php --check-config --config PATH` as the service
+Run `php model/FetchmailRunner.php --check-config --config PATH` as the service
 account. It checks configuration, the Fetchmail executable, the PDO connection
 and the rule-selection query without polling a mailbox or updating a rule.
 
@@ -118,11 +118,12 @@ options are outside the built-in check.
 
 ## CLI and web validation
 
-`fetchmail.php` is the only file needed on a host that runs the cron job.
-Invoke it with PHP. The administration action also uses its shared connection
-functions. The file has no shell header, so PHP-FPM can include it without
-starting a polling run. Set `fetchmail_binary` in the application configuration
-to use a different Fetchmail executable.
+The administration interface loads the Fetchmail code from
+`model/FetchmailRunner.php`. For a remote polling host, copy that single file
+outside the web root and configure a standalone INI with the database settings.
+Invoke the file directly with PHP CLI. Including it from the administration
+interface does not start a polling run. Set `fetchmail_binary` to use a
+different Fetchmail executable.
 
 ## Schedule the runner
 
@@ -141,7 +142,7 @@ Run `crontab -e` as the user that will run Fetchmail. This example checks
 for due rules every five minutes:
 
 ~~~cron
-*/5 * * * * /usr/bin/php /usr/local/bin/fetchmail.php
+*/5 * * * * /usr/bin/php /usr/local/bin/FetchmailRunner.php
 ~~~
 
 ### System cron file
@@ -152,10 +153,10 @@ an existing unprivileged user. This example checks for due rules every
 fifteen minutes:
 
 ~~~cron
-*/15 * * * * fetchmail /usr/bin/php /usr/local/bin/fetchmail.php
+*/15 * * * * fetchmail /usr/bin/php /usr/local/bin/FetchmailRunner.php
 ~~~
 
-In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.
+In both examples, use the actual paths to your PHP CLI and `FetchmailRunner.php`.
 The runner uses a lock to prevent overlapping PHP runs.
 
 Stop the Perl job and let its current run finish before scheduling PHP against the same rules. The Perl runner does not enforce connection validation.
