@@ -1,7 +1,6 @@
 <?php
 
 require_once __DIR__ . '/../common.php';
+require_once __DIR__ . '/../password-recovery.inc.php';
 
-require_once __DIR__ . '/../../model/PasswordRecoverPage.php';
-
-PasswordRecoverPage::run('users');
+renderPasswordRecovery('users');
