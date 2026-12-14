@@ -165,6 +165,7 @@ $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
 $PALANG['pEdit_alias_welcome'] = '転送先設定の編集';
 $PALANG['pEdit_alias_help'] = '複数の転送先を設定できます。1行に1エントリです。';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = '転送元';
 $PALANG['to'] = '転送先';
 $PALANG['alias_goto_default'] = 'Default "To" address'; # XXX
