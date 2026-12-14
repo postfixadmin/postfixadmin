@@ -213,15 +213,13 @@
                                         (hidden)
                                     {elseif $field.type == 'quot'}
                                         {assign "tmpkey" "_{$key}_percent"}
-                                        {assign var="mailbox_quota" value=($mailbox_overview && $key == 'quota')}
+                                        {assign "quota_bar_key" "_{$key}_bar"}
+                                        {assign "quota_border_key" "_{$key}_keep_border"}
                                         {assign "quota_percent" $item[$tmpkey]}
-                                        {if $mailbox_quota}
-                                            {assign "linktext" $item.quota_label}
-                                        {/if}
-                                        {if $mailbox_quota && !$item.quota_bar}
+                                        {if isset($item[$quota_bar_key]) && !$item[$quota_bar_key]}
                                             {call list_cell_link href=$linkto title=$linktitle text=$linktext}
                                         {else}
-                                            {assign var="quota_fill" value=($quota_percent > -1 || ($mailbox_quota && $quota_percent === ''))}
+                                            {assign var="quota_fill" value=($quota_percent > -1 || $quota_percent === '')}
                                             {if $quota_percent > $CONF.quota_level_high_pct}
                                                 {assign var="quota_level" value="high"}
                                             {elseif $quota_percent > $CONF.quota_level_med_pct}
@@ -233,7 +231,7 @@
                                             {if $table == 'domain' && $key == 'total_quot' && isset($item.total_quota_used)}
                                                 {assign "quota_tooltip" "{$PALANG.quota_assigned}: {$linktext}\n{$PALANG.quota_used}: {$item.total_quota_used} MB"}
                                             {/if}
-                                            <div class="quota_bar{if !$quota_fill && !$mailbox_quota && !($table == 'domain' && (($key == 'aliases_quot' && $item.aliases == 0) || ($key == 'mailboxes_quot' && $item.mailboxes == 0) || ($key == 'total_quot' && $item.quota == 0)))} quota_no_border{/if}"{if $quota_tooltip != ''} title="{$quota_tooltip}"{/if}>
+                                            <div class="quota_bar{if !$quota_fill && empty($item[$quota_border_key]) && !($table == 'domain' && (($key == 'aliases_quot' && $item.aliases == 0) || ($key == 'mailboxes_quot' && $item.mailboxes == 0) || ($key == 'total_quot' && $item.quota == 0)))} quota_no_border{/if}"{if $quota_tooltip != ''} title="{$quota_tooltip}"{/if}>
                                                 {if $quota_fill}
                                                     <span class="quota_fill quota_{$quota_level}" style="width:{$quota_percent}%;"></span>
                                                     <span class="quota_label quota_text_{$quota_level}">{call list_cell_link href=$linkto title=$linktitle text=$linktext}</span>

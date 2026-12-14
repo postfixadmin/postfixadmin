@@ -363,13 +363,14 @@ foreach ($tMailbox as &$mailbox) {
     $quota = $mailbox['quota'] ?? null;
     $quota_limit = isset($mailbox['quota']) ? divide_quota($quota) : Config::Lang('unknown');
     $quota_current = isset($mailbox['current']) ? divide_quota($mailbox['current']) : Config::Lang('unknown');
-    $mailbox['quota_label'] = match (true) {
+    $mailbox['quota'] = match (true) {
         $quota < 0 => $PALANG['pOverview_disabled'],
         $quota == 0 => $used_quotas ? "$quota_current / ∞" : '∞',
         $used_quotas => "$quota_current / $quota_limit",
         default => $quota_limit,
     };
-    $mailbox['quota_bar'] = $quota == 0 || ($quota > 0 && $used_quotas);
+    $mailbox['_quota_bar'] = $quota == 0 || ($quota > 0 && $used_quotas);
+    $mailbox['_quota_keep_border'] = $quota == 0;
     // Unlimited quotas have no fill; a missing usage record keeps the empty width.
     $mailbox['_quota_percent'] = $quota == 0 ? -1 : '';
     if ($quota > 0 && $used_quotas && isset($mailbox['current'])) {

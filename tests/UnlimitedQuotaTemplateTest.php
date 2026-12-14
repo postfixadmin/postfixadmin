@@ -57,11 +57,11 @@ class UnlimitedQuotaTemplateTest extends \PHPUnit\Framework\TestCase
             default => '1024',
         };
         return $this->renderQuota('list.tpl', '{assign "tmpkey" "_{$key}_percent"}', "{elseif \$field.type == 'txtl'}", [
-            'table' => 'mailbox', 'key' => 'quota', 'mailbox_overview' => true,
+            'table' => 'mailbox', 'key' => 'quota', 'linktext' => $label,
             'linkto' => '', 'linktitle' => '',
             'item' => [
-                'quota_label' => $label,
-                'quota_bar' => $quota === 0 || ($quota > 0 && $tracking),
+                '_quota_bar' => $quota === 0 || ($quota > 0 && $tracking),
+                '_quota_keep_border' => $quota === 0,
                 '_quota_percent' => $quota === 0 ? -1 : ($usage === 'N/D' ? '' : 25),
             ],
             'CONF' => ['quota_level_high_pct' => 90, 'quota_level_med_pct' => 80],
@@ -93,7 +93,7 @@ class UnlimitedQuotaTemplateTest extends \PHPUnit\Framework\TestCase
     private function domain(string $key, int $limit, bool $tracking): string
     {
         return $this->renderQuota('list.tpl', '{assign "tmpkey" "_{$key}_percent"}', "{elseif \$field.type == 'txtl'}", [
-            'key' => $key, 'table' => 'domain', 'mailbox_overview' => false, 'linktext' => '7 / infinity',
+            'key' => $key, 'table' => 'domain', 'linktext' => '7 / infinity',
             'item' => ['aliases' => $limit, 'mailboxes' => $limit, 'quota' => $limit,
                 '_' . $key . '_percent' => $limit > 0 ? 25 : -1, 'total_quota_used' => 256],
             'CONF' => ['used_quotas' => $tracking ? 'YES' : 'NO', 'quota_level_high_pct' => 90, 'quota_level_med_pct' => 80],
