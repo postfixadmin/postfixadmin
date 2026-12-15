@@ -10,6 +10,7 @@
 Unreleased
 ----------
 
+   - Fix PHP 8.5 deprecation notices when connecting to MySQL over SSL (see #1242).
    - Preserve the current origin when paginating the admin log (see #1210).
 
 Version 4.0.7 (2026/11/18)
