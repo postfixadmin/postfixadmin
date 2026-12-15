@@ -1657,11 +1657,12 @@ function db_connect()
 
     if (db_mysql()) {
         if (Config::bool('database_use_ssl')) {
-            $options[PDO::MYSQL_ATTR_SSL_KEY] = Config::read_string('database_ssl_key');
-            $options[PDO::MYSQL_ATTR_SSL_CA] = Config::read_string('database_ssl_ca');
-            $options[PDO::MYSQL_ATTR_SSL_CAPATH] = Config::read_string('database_ssl_ca_path');
-            $options[PDO::MYSQL_ATTR_SSL_CERT] = Config::read_string('database_ssl_cert');
-            $options[PDO::MYSQL_ATTR_SSL_CIPHER] = Config::read_string('database_ssl_cipher');
+            $mysqlAttributePrefix = class_exists(Pdo\Mysql::class) ? Pdo\Mysql::class . '::ATTR_' : PDO::class . '::MYSQL_ATTR_';
+            $options[constant($mysqlAttributePrefix . 'SSL_KEY')] = Config::read_string('database_ssl_key');
+            $options[constant($mysqlAttributePrefix . 'SSL_CA')] = Config::read_string('database_ssl_ca');
+            $options[constant($mysqlAttributePrefix . 'SSL_CAPATH')] = Config::read_string('database_ssl_ca_path');
+            $options[constant($mysqlAttributePrefix . 'SSL_CERT')] = Config::read_string('database_ssl_cert');
+            $options[constant($mysqlAttributePrefix . 'SSL_CIPHER')] = Config::read_string('database_ssl_cipher');
             $options = array_filter($options); // remove empty settings.
 
             $verify = Config::read('database_ssl_verify_server_cert');
@@ -1669,7 +1670,7 @@ function db_connect()
                 $verify = true;
             }
 
-            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = (bool)$verify;
+            $options[constant($mysqlAttributePrefix . 'SSL_VERIFY_SERVER_CERT')] = (bool)$verify;
         }
         $queries[] = 'SET NAMES utf8mb4';
         $queries[] = "SET COLLATION_CONNECTION='utf8mb4_general_ci'";
