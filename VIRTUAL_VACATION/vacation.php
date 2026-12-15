@@ -1489,7 +1489,7 @@ final class VacationCli
             }
             $dsn .= ";dbname={$name};charset=utf8mb4";
             if (filter_var($configuration['database_use_ssl'] ?? false, FILTER_VALIDATE_BOOL)) {
-                $mysqlAttributePrefix = class_exists(Pdo\Mysql::class) ? Pdo\Mysql::class . '::ATTR_' : PDO::class . '::MYSQL_ATTR_';
+                $mysqlAttributePrefix = class_exists(\Pdo\Mysql::class) ? \Pdo\Mysql::class . '::ATTR_' : PDO::class . '::MYSQL_ATTR_';
                 $options[constant($mysqlAttributePrefix . 'SSL_KEY')] = (string)($configuration['database_ssl_key'] ?? '');
                 $options[constant($mysqlAttributePrefix . 'SSL_CA')] = (string)($configuration['database_ssl_ca'] ?? '');
                 $options[constant($mysqlAttributePrefix . 'SSL_CAPATH')] = (string)($configuration['database_ssl_ca_path'] ?? '');
