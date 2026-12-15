@@ -104,26 +104,9 @@
     <br/>
 {/if}
 {if $tab=='mailbox' || $tab=='all'}
-    <div id="mailboxes" class="card">
-
-
-            {include file="list-virtual_mailbox.tpl"}
-      
-
-
-        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div class="btn-group">
-                {if $tCanAddMailbox}
-                    <a href="{#url_create_mailbox#}&amp;domain={$fDomain|escape:"url"}" role="button"
-                        class="btn btn-secondary"><span class="bi bi-plus-circle"
-                                                        aria-hidden="true"></span> {$PALANG.add_mailbox}</a>
-                {/if}
-                <a role="button" class="btn btn-secondary"
-                    href="list.php?table=mailbox&amp;output=csv&amp;domain={$domain_selected}"><span
-                            class="bi bi-box-arrow-up-right" aria-hidden="true"></span> {$PALANG.download_csv}</a>
-            </div>
-        </div>
-    </div>
+    {include file="list.tpl" id_div="mailboxes" table="mailbox" id_field="username"
+        struct=$mailbox_struct msg=$mailbox_msg formconf=$mailbox_formconf items=$tMailbox
+        mailbox_overview=true mailbox_search=$search._|default:'' pagination=$pagination_mailbox pagination_label=$PALANG.pOverview_mailbox_title}
 {/if}
 {if $CONF.show_status===YES && $CONF.show_status_key===YES}
     <br/>
