@@ -9,6 +9,7 @@
 Changes in 'master' (not in a release yet) (20XX/XX/XX)
 --------------------------
 
+   - Fix PHP 8.5 deprecation notices when connecting to MySQL over SSL (see #1242).
    - Add an optional PHP Fetchmail runner and connection check, and simplify the Fetch Email administration screens.
    - Restore line breaks in localized delete confirmation dialogs.
    - Remove the unused bundled jQuery 3.7.0 file.
