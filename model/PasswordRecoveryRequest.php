@@ -1,0 +1,60 @@
+<?php
+
+final class PasswordRecoveryRequest
+{
+    /**
+     * @param 'admin'|'mailbox' $accountType
+     */
+    public static function send(string $accountType, string $username): void
+    {
+        $login = new Login($accountType);
+
+        $token = $login->generatePasswordRecoveryCode($username);
+
+        if ($token !== false) {
+            $table = table_by_key($accountType);
+            $row = db_query_one("SELECT * FROM $table WHERE username= :username", array('username' => $username));
+
+            // $row must exist unless there's a race condition?
+
+            $email_other = isset($row['email_other']) ? trim($row['email_other']) : null;
+            $phone = isset($row['phone']) ? trim($row['phone']) : null;
+
+            if ($email_other) {
+                self::sendCodebyEmail($email_other, $username, $token);
+            } elseif ($phone) {
+                self::sendCodebySMS($phone, $token);
+            } else {
+                error_log(__FILE__ . " - No mechanism configured for password-recovery.");
+            }
+        }
+    }
+
+    private static function sendCodebyEmail($to, $username, $code)
+    {
+        try {
+            $url = getPasswordRecoverySiteUrl() . 'password-change.php?username=' . urlencode($username) . '&code=' . $code;
+        } catch (RuntimeException $e) {
+            error_log(__FILE__ . ' - ' . $e->getMessage());
+            return false;
+        }
+
+        return smtp_mail(
+            to: $to,
+            from: smtp_get_admin_email(false),
+            subject_or_data: Config::Lang('pPassword_welcome'),
+            body: Config::lang_f('pPassword_recovery_email_body', $url));
+    }
+
+    private static function sendCodebySMS($to, $code)
+    {
+        $text = Config::lang_f('pPassword_recovery_sms_body', $code);
+
+        $function = Config::read('sms_send_function');
+        if ($function && is_callable($function)) {
+            $result = $function($to, $text);
+            return $result !== false;
+        }
+        return false;
+    }
+}
