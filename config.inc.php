@@ -838,6 +838,9 @@ $CONF['version'] = '4.0.1';
 // The default is NO for backwards compatibility. Only enable this if you
 // have also set up the SQL queries that make use of the smtp_active field
 // in your Dovecot SQL configuration.
+// The domain list also shows the SMTP status for all mailboxes in each domain.
+// Administrators can change all mailboxes in a domain they manage at once.
+// Changes use the regular mailbox edit flow, including mailbox post-edit scripts.
 $CONF['smtp_active_flag'] = 'NO';
 
 // Domain list display.

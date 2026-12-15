@@ -146,6 +146,58 @@
                                         {else}
                                             {$item._active}
                                         {/if}
+                                        {if $table == 'domain' && isset($item.smtp_status)}
+                                            {assign var="smtp_count" value=$item.smtp_status}
+                                            {assign var="smtp_total" value=$item.mailbox_count}
+                                            {assign var="smtp_color" value="secondary"}
+                                            {assign var="smtp_label" value=$PALANG.smtp_domain_empty}
+                                            {if $smtp_total > 0}
+                                                {if $smtp_count == 0}
+                                                    {assign var="smtp_color" value="danger"}
+                                                    {assign var="smtp_label" value=$PALANG.smtp_domain_none}
+                                                {elseif $smtp_count == $smtp_total}
+                                                    {assign var="smtp_color" value="success"}
+                                                    {assign var="smtp_label" value=$PALANG.smtp_domain_all}
+                                                {else}
+                                                    {assign var="smtp_color" value="warning"}
+                                                    {assign var="smtp_label" value=$PALANG.smtp_domain_some}
+                                                {/if}
+                                            {/if}
+                                            {assign var="smtp_tooltip" value=$PALANG.smtp_domain_tooltip|replace:'%enabled%':$smtp_count|replace:'%total%':$smtp_total}
+                                            <button type="button" class="btn btn-sm btn-{$smtp_color} list-action-icon ms-1"
+                                                    aria-haspopup="dialog"
+                                                    title="{$smtp_tooltip}"
+                                                    aria-label="{$PALANG.smtp_active}: {$smtp_label}, {$smtp_count}/{$smtp_total}"
+                                                    onclick="this.nextElementSibling.showModal();">
+                                                <span class="bi bi-envelope" aria-hidden="true"></span>
+                                            </button>
+                                            <dialog class="p-0 border rounded shadow bg-body text-body"
+                                                    aria-labelledby="smtp-title-{$itemkey}">
+                                                <div class="modal-header gap-3 p-3 border-bottom">
+                                                    <h2 class="modal-title h5" id="smtp-title-{$itemkey}">{$PALANG.smtp_active} · {$item.domain}</h2>
+                                                    <form method="dialog">
+                                                        <button type="submit" class="btn-close" aria-label="{$PALANG.cancel}" autofocus></button>
+                                                    </form>
+                                                </div>
+                                                <div class="modal-body p-3">
+                                                    <p class="mb-0">{$smtp_label} · {$smtp_count}/{$smtp_total}</p>
+                                                    {if $smtp_total > 0}
+                                                        <form class="d-flex flex-wrap gap-2 mt-3" method="post" action="domain-smtp.php"
+                                                              data-confirm="{$PALANG.smtp_domain_confirm}"
+                                                              onsubmit="return confirm(this.dataset.confirm);">
+                                                            {CSRF_Token}
+                                                            <input type="hidden" name="domain" value="{$item.domain}">
+                                                            {if $smtp_count < $smtp_total}
+                                                                <button type="submit" name="enabled" value="1" class="btn btn-sm btn-outline-success">{$PALANG.smtp_domain_enable}</button>
+                                                            {/if}
+                                                            {if $smtp_count > 0}
+                                                                <button type="submit" name="enabled" value="0" class="btn btn-sm btn-outline-danger">{$PALANG.smtp_domain_disable}</button>
+                                                            {/if}
+                                                        </form>
+                                                    {/if}
+                                                </div>
+                                            </dialog>
+                                        {/if}
                                     {elseif $field.type == 'bool'}
                                         {assign "tmpkey" "_{$key}"}{$item.{$tmpkey}}
                                     {elseif $field.type == 'list'}
