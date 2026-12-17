@@ -11,7 +11,29 @@ final class FetchmailPhpRunnerTest extends TestCase
 {
     public function testStandaloneFetchmailScriptMatchesTheApplicationRunner(): void
     {
-        self::assertFileEquals(dirname(__DIR__) . '/model/FetchmailRunner.php', dirname(__DIR__) . '/scripts/fetchmail.php');
+        $script = dirname(__DIR__) . '/scripts/fetchmail.php';
+        self::assertSame("#!/usr/bin/env php\n" . file_get_contents(dirname(__DIR__) . '/model/FetchmailRunner.php'), file_get_contents($script));
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::assertTrue(is_executable($script));
+        }
+    }
+
+    public function testFetchmailCreatesPrivateRuntimeDirectoryAndPreservesExistingPermissions(): void
+    {
+        require_once dirname(__DIR__) . '/model/FetchmailRunner.php';
+        $dir = sys_get_temp_dir() . '/pfa-run-' . bin2hex(random_bytes(12));
+        try {
+            \PostfixAdmin\Fetchmail\ensureRunDirectory($dir);
+            self::assertSame(0700, fileperms($dir) & 0777);
+            chmod($dir, 0750);
+            \PostfixAdmin\Fetchmail\ensureRunDirectory($dir);
+            clearstatcache(true, $dir);
+            self::assertSame(0750, fileperms($dir) & 0777);
+            $this->expectException(\RuntimeException::class);
+            \PostfixAdmin\Fetchmail\ensureRunDirectory('relative/path');
+        } finally {
+            rmdir($dir);
+        }
     }
 
     public function testConnectionOptionsEscapeQuotesForFetchmail(): void

@@ -29,7 +29,7 @@ const DEFAULTS = [
     'db_ssl_verify_server_cert' => '1',
     'db_table' => 'fetchmail',
     'require_validation' => 'NO',
-    'run_dir' => '/var/lock/fetchmail',
+    'run_dir' => '/var/lib/postfixadmin/fetchmail',
     'dovecot_deliver' => '/usr/lib/dovecot/deliver',
     'fetchmail_binary' => '/usr/bin/fetchmail',
     'postfixadmin_root' => '',
@@ -38,10 +38,10 @@ const DEFAULTS = [
 
 function arguments(array $argv): array
 {
-    $options = ['config' => DEFAULT_CONFIG, 'legacy-config' => null, 'postfixadmin-root' => null, 'no-import' => false, 'mode' => 'run'];
+    $options = ['config' => DEFAULT_CONFIG, 'run-dir' => null, 'legacy-config' => null, 'postfixadmin-root' => null, 'no-import' => false, 'mode' => 'run'];
     for ($index = 1; $index < count($argv); ++$index) {
         $option = $argv[$index];
-        if (in_array($option, ['--config', '--legacy-config', '--postfixadmin-root'], true)) {
+        if (in_array($option, ['--config', '--run-dir', '--legacy-config', '--postfixadmin-root'], true)) {
             $path = $argv[++$index] ?? '';
             if ($path === '' || str_starts_with($path, '--')) {
                 throw new RuntimeException("Missing path for $option");
@@ -55,7 +55,7 @@ function arguments(array $argv): array
             throw new RuntimeException('Invalid arguments. See --help.');
         }
     }
-    if (($options['legacy-config'] !== null || $options['postfixadmin-root'] !== null || $options['no-import']) && $options['mode'] !== 'init-config') {
+    if (($options['run-dir'] !== null || $options['legacy-config'] !== null || $options['postfixadmin-root'] !== null || $options['no-import']) && $options['mode'] !== 'init-config') {
         throw new RuntimeException('Setup options require --init-config');
     }
     if ($options['legacy-config'] !== null && $options['no-import']) {
@@ -179,7 +179,26 @@ function postfixAdminDatabase(string $root): array
     return $settings;
 }
 
-function initialize(string $destination, ?string $legacyOverride, bool $skipImport, ?string $root): void
+function ensureRunDirectory(string $path): void
+{
+    if (!str_starts_with($path, '/') || trim($path, '/') === '') {
+        throw new RuntimeException('run_dir must be an absolute directory path other than /');
+    }
+    if (!is_dir($path)) {
+        $parent = dirname($path);
+        if (!is_dir($parent) && !@mkdir($parent, 0755, true) && !is_dir($parent)) {
+            throw new RuntimeException("Cannot create parent of run_dir: $parent. Provision it for the cron account.");
+        }
+        if (!@mkdir($path, 0700) && !is_dir($path)) {
+            throw new RuntimeException("Cannot create run_dir: $path. Provision it for the cron account.");
+        }
+    }
+    if (!is_writable($path) || !is_executable($path)) {
+        throw new RuntimeException("run_dir is not writable or accessible: $path. Check permissions for the cron account.");
+    }
+}
+
+function initialize(string $destination, ?string $legacyOverride, bool $skipImport, ?string $root, ?string $runDir = null): void
 {
     $directory = postfixAdminConfigDirectory($root);
     $settings = DEFAULTS;
@@ -194,6 +213,9 @@ function initialize(string $destination, ?string $legacyOverride, bool $skipImpo
             $settings = array_replace($settings, importLegacy($source));
         }
     }
+    if ($runDir !== null) {
+        $settings['run_dir'] = $runDir;
+    }
     $contents = "; Review these settings, then run --check-config.\n";
     foreach ($settings as $key => $value) {
         if (str_contains($value, "\r") || str_contains($value, "\n")) {
@@ -204,6 +226,10 @@ function initialize(string $destination, ?string $legacyOverride, bool $skipImpo
     if (@parse_ini_string($contents, false, INI_SCANNER_RAW) !== $settings) {
         throw new RuntimeException('An imported value cannot be represented in the generated INI.');
     }
+    if (file_exists($destination) || is_link($destination)) {
+        throw new RuntimeException("Configuration already exists: $destination. Use --check-config to verify it.");
+    }
+    ensureRunDirectory($settings['run_dir']);
     $parent = dirname($destination);
     if (!is_dir($parent) && !@mkdir($parent, 0755, true) && !is_dir($parent)) {
         throw new RuntimeException("Cannot create configuration directory: $parent");
@@ -223,6 +249,7 @@ function initialize(string $destination, ?string $legacyOverride, bool $skipImpo
         unlink($destination);
         throw new RuntimeException("Could not write $destination");
     }
+    fwrite(STDOUT, "Run directory: " . $settings['run_dir'] . ". The cron account needs write access here and read access to the INI.\n");
     fwrite(STDOUT, "Created $destination. Review its settings and run --check-config.\n");
 }
 
@@ -282,9 +309,7 @@ function validateConfig(array $settings): void
         || ($settings['db_port'] !== '' && !validPort($settings['db_port']))) {
         throw new RuntimeException('Invalid database host, name or port');
     }
-    if (!str_starts_with($settings['run_dir'], '/') || !is_dir($settings['run_dir']) || !is_writable($settings['run_dir'])) {
-        throw new RuntimeException('run_dir must be an existing writable absolute directory');
-    }
+    ensureRunDirectory($settings['run_dir']);
     if (!hasFetchmailBinary($settings['fetchmail_binary'])) {
         throw new RuntimeException('Fetchmail executable missing or not executable: ' . $settings['fetchmail_binary']);
     }
@@ -634,12 +659,12 @@ function main(array $argv): int
     try {
         $options = arguments($argv);
         if ($options['mode'] === 'help') {
-            fwrite(STDOUT, "Usage: php fetchmail.php [--config PATH] [--check-dependencies | --check-config | --init-config [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
+            fwrite(STDOUT, "Usage: php fetchmail.php [--config PATH] [--check-dependencies | --check-config | --init-config [--run-dir PATH] [--postfixadmin-root PATH] [--legacy-config PATH | --no-import]]\n");
 
             return 0;
         }
         if ($options['mode'] === 'init-config') {
-            initialize($options['config'], $options['legacy-config'], $options['no-import'], $options['postfixadmin-root']);
+            initialize($options['config'], $options['legacy-config'], $options['no-import'], $options['postfixadmin-root'], $options['run-dir']);
 
             return 0;
         }

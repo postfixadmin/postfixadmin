@@ -124,9 +124,25 @@ standalone INI. You may rename the file. Update existing cron entries to
 point to the chosen location.
 
 The web application loads `model/FetchmailRunner.php` for connection validation.
-When changing the runner, regenerate the standalone copy from the repository
-root with `cp model/FetchmailRunner.php scripts/fetchmail.php`. A test checks that
-both files match.
+The executable standalone script contains the same PHP source with a leading
+`#!/usr/bin/env php` line. Keep the script executable (0755) when updating it.
+You can invoke it directly or pass it to PHP CLI.
+
+## Runtime directory
+
+New configurations default to `/var/lib/postfixadmin/fetchmail`. Use
+`--init-config --run-dir /absolute/path` to override the default or an imported
+path. Initialization, configuration checks and polling create a missing run
+directory with mode 0700 under the invoking account. Existing permissions
+and configured paths are preserved. Use persistent storage for retrieval history.
+
+For an existing INI, run `php scripts/fetchmail.php --check-config` as the
+cron account. If the parent requires elevated privileges, provision the
+directory first. For example, as root with a service account named fetchmail,
+run `install -d -m 0700 -o fetchmail -g fetchmail /var/lib/postfixadmin/fetchmail`.
+Use the actual INI path for run_dir. When root creates the INI, grant the
+service group read access with `chown root:fetchmail /etc/postfixadmin/fetchmail.ini && chmod 0640 /etc/postfixadmin/fetchmail.ini`.
+Verify with `runuser -u fetchmail -- php scripts/fetchmail.php --check-dependencies`.
 
 ## Schedule the runner
 
