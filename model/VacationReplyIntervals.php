@@ -1,50 +1,47 @@
 <?php
 
-/** Reply choices shared by the web selector and the PHP Vacation configuration. */
+/** Mailbox reply intervals are stored in seconds, including legacy values. */
 final class VacationReplyIntervals
 {
-    private const CHOICES = [
-        'once' => [0, 'reply_once'],
-        'every' => [1, 'reply_every_mail'],
-        'day' => [86400, 'reply_once_per_day'],
-        'week' => [604800, 'reply_once_per_week'],
-    ];
+    private const UNITS = ['hours' => 3600, 'days' => 86400];
 
-    /** @return array<int, string>|null Null means the section was not declared. */
-    public static function fromIni(array $configuration): ?array
+    private const MAX_INTERVAL = 2147483647;
+
+    /** @return array{selection: string, amount: string, unit: string, options: array<int|string,string>} */
+    public static function form(int $seconds, array $presets): array
     {
-        if (!array_key_exists('reply_intervals', $configuration)) {
-            return null;
-        }
-        $section = $configuration['reply_intervals'];
-        if (!is_array($section) || $section === []) {
-            throw new InvalidArgumentException('Vacation reply_intervals must contain at least one choice');
-        }
-        $choices = [];
-        foreach ($section as $name => $seconds) {
-            if (!isset(self::CHOICES[$name]) || !is_scalar($seconds)) {
-                throw new InvalidArgumentException('Invalid Vacation reply_intervals entry');
+        $options = array_map(static fn (string $key): string => Config::lang($key), $presets);
+        $selection = (string) $seconds;
+        $amount = '1';
+        $unit = 'hours';
+        if (! isset($options[$seconds])) {
+            // Preserve intervals written by older clients, even fractions of an hour.
+            if ($seconds % self::UNITS['hours'] !== 0) {
+                $options[$seconds] = $seconds === 1 ? Config::lang('reply_every_mail') : Config::lang('pVacation_reply_delay_time_text').' ('.$seconds.')';
+            } else {
+                $selection = 'custom';
+                $unit = $seconds % self::UNITS['days'] === 0 ? 'days' : 'hours';
+                $amount = (string) intdiv($seconds, self::UNITS[$unit]);
             }
-            [$interval, $label] = self::CHOICES[$name];
-            if ((string)$seconds !== (string)$interval) {
-                throw new InvalidArgumentException('Vacation reply_intervals must use the documented numeric equivalents');
-            }
-            $choices[$interval] = $label;
         }
-        return $choices;
+        $options['custom'] = Config::lang('reply_custom');
+
+        return compact('selection', 'amount', 'unit', 'options');
     }
 
-    /** Missing files/sections preserve the effective PostfixAdmin choices. */
-    public static function load(array $fallback, string $path): array
+    public static function seconds(string $selection, string $amount, string $unit, int $current, array $presets): ?int
     {
-        if ($path === '' || !file_exists($path)) {
-            return $fallback;
+        if ($selection !== 'custom') {
+            if (!ctype_digit($selection) || (int)$selection > self::MAX_INTERVAL) {
+                return null;
+            }
+            return isset($presets[$selection]) || $selection === (string) $current ? (int) $selection : null;
         }
-        // Parser warnings may contain configuration values, including credentials.
-        $configuration = @parse_ini_file($path, true, INI_SCANNER_RAW);
-        if ($configuration === false) {
-            throw new RuntimeException('Cannot read or parse the Vacation INI configuration');
+        $scale = self::UNITS[$unit] ?? null;
+        if ($scale === null || ! preg_match('/^[1-9][0-9]*$/D', $amount) || (int) $amount > intdiv(self::MAX_INTERVAL, $scale)) {
+            return null;
         }
-        return self::fromIni($configuration) ?? $fallback;
+
+        return (int) $amount * $scale;
     }
 }

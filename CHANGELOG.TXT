@@ -9,6 +9,11 @@
 Changes in 'master' (not in a release yet) (20XX/XX/XX)
 --------------------------
 
+   - Unify PHP Vacation transport, checks and expiration in scripts/vacation.php.
+     Keep the original PHP and cron paths. Add confirmed pipe migration, MySQL
+     map repair and per-mailbox custom intervals. Align verified vacation/unix
+     entries in master.cf with --fix. See DOCUMENTS/VACATION.md
+     before removing obsolete [reply_intervals] with --fix (thanks @TrapoSAMA).
    - Fix PHP 8.5 deprecation notices when connecting to MySQL over SSL (see #1242).
    - Restore line breaks in localized delete confirmation dialogs.
    - Remove the unused bundled jQuery 3.7.0 file.

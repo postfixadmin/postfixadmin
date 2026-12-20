@@ -44,27 +44,23 @@ final class VacationTest extends TestCase
         try {
             $path = $directory . '/vacation.ini';
             $generated = $cli->renderConfig('/var/www/postfixadmin', 'localhost', 25, 'mail.example.org');
-            $this->assertStringContainsString('; [reply_intervals]', $generated);
+            $this->assertStringNotContainsString('[reply_intervals]', $generated);
             file_put_contents($path, $generated);
             $this->assertArrayNotHasKey('vacation_choice_of_reply', $cli->loadVacationConfig($path)['values']);
             file_put_contents($path, $generated . "[reply_intervals]\nonce = 0\nday = 86400\nweek = 604800\n");
-            $this->assertSame(
-                [0 => 'reply_once', 86400 => 'reply_once_per_day', 604800 => 'reply_once_per_week'],
-                $cli->loadVacationConfig($path)['values']['vacation_choice_of_reply']
-            );
+            $this->assertTrue($cli->loadVacationConfig($path)['obsoleteIntervals']);
         } finally {
             $this->removeDirectory($directory);
         }
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('invalidReplyIntervals')]
-    public function testInvalidReplyIntervalsAreRejected(string $ini): void
+    public function testObsoleteReplyIntervalsAreReported(string $ini): void
     {
         $directory = $this->temporaryDirectory();
         try {
             file_put_contents($directory . '/vacation.ini', $ini);
-            $this->expectException(\InvalidArgumentException::class);
-            (new VacationCli())->loadVacationConfig($directory . '/vacation.ini');
+            $this->assertTrue((new VacationCli())->loadVacationConfig($directory . '/vacation.ini')['obsoleteIntervals']);
         } finally {
             $this->removeDirectory($directory);
         }

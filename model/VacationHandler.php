@@ -121,12 +121,50 @@ class VacationHandler extends PFAHandler
         $this->id = $username;
     }
 
+    /** @return array{expired:int, skipped:int, failed:int} */
+    public static function expireDue(bool $dryRun): array
+    {
+        $table = table_by_key('vacation');
+        $due = 'active = :active AND activeuntil <= CURRENT_TIMESTAMP';
+        $rows = db_query_all("SELECT email FROM $table WHERE $due ORDER BY email", ['active' => true]);
+        $counts = ['expired' => 0, 'skipped' => 0, 'failed' => 0];
+        if ($dryRun) {
+            $counts['expired'] = count($rows);
+            return $counts;
+        }
+
+        $db = db_connect();
+        if ($db->inTransaction()) {
+            throw new LogicException('Expiration requires its own transaction.');
+        }
+        // SQLite rejects a stale read transaction when it tries to write.
+        $lock = db_sqlite() ? '' : ' FOR UPDATE';
+        foreach ($rows as $row) {
+            $db->beginTransaction();
+            try {
+                $email = $row['email'];
+                $current = db_query_one("SELECT email FROM $table WHERE email = :email AND $due$lock", ['email' => $email, 'active' => true]);
+                if ($current !== null && !(new self($email))->remove(true)) {
+                    throw new RuntimeException('Could not deactivate vacation.');
+                }
+                $db->commit();
+                $counts[$current === null ? 'skipped' : 'expired']++;
+            } catch (Throwable $e) {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+                $counts['failed']++;
+            }
+        }
+        return $counts;
+    }
+
     /**
      * Removes the autoreply alias etc for this user; namely, if they're away we remove their vacation alias and
      * set the vacation table record to false.
      * @return boolean true on success.
      */
-    public function remove()
+    public function remove(bool $strict = false)
     {
         if (!$this->updateAlias(0)) {
             return false;
@@ -137,19 +175,22 @@ class VacationHandler extends PFAHandler
             'active' => false,
         );
 
-        db_update('vacation', 'email', $this->username, $vacation_data);
-        // check for error?
+        $updated = db_update('vacation', 'email', $this->username, $vacation_data, ['modified'], $strict);
+        if ($strict && $updated !== 1) {
+            return false;
+        }
 
-        $this->removeVacationNotifications();
+        $this->removeVacationNotifications($strict);
 
         # TODO db_log() call (maybe except if called from set_away?)
         /* crap error handling; oh for exceptions... */
         return true;
     }
 
-    private function removeVacationNotifications()
+    private function removeVacationNotifications(bool $strict = false)
     {
-        db_delete('vacation_notification', 'on_vacation', $this->username);
+        $table = table_by_key('vacation_notification');
+        db_execute("DELETE FROM $table WHERE on_vacation = ?", [$this->username], $strict);
     }
 
     /**

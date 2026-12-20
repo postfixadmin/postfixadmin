@@ -5,7 +5,8 @@
  * @license GPLv2 or later - see LICENSE.TXT and GPL-LICENSE.TXT
  */
 
-$min_db_version = 1855;  # update (at least) before a release with the latest function number in upgrade.php
+// Composer can include this file inside its autoload closure.
+$GLOBALS['min_db_version'] = 1855;  # update (at least) before a release with the latest function number in upgrade.php
 
 
 /**
@@ -2419,9 +2420,10 @@ function table_by_key($table_key)
  * returns the current 'version' value from the config table
  * if $error_out is True (default), exit(1) with a message that recommends to run setup.php.
  * @param bool $error_out
+ * @param bool $initialize Insert a missing version row for setup and upgrade callers.
  * @return int
  */
-function check_db_version($error_out = true)
+function check_db_version($error_out = true, bool $initialize = true)
 {
     global $min_db_version;
 
@@ -2432,7 +2434,9 @@ function check_db_version($error_out = true)
     if (isset($row['value'])) {
         $dbversion = (int)$row['value'];
     } else {
-        db_execute("INSERT INTO $table (name, value) VALUES ('version', '0')");
+        if ($initialize) {
+            db_execute("INSERT INTO $table (name, value) VALUES ('version', '0')");
+        }
         $dbversion = 0;
     }
 
