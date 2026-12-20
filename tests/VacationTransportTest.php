@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\Tests;
 
-use PostfixAdmin\VirtualVacation\VacationMessageInspector;
-use PostfixAdmin\VirtualVacation\VacationRepository;
-use PostfixAdmin\VirtualVacation\VacationTransport;
+use PostfixAdmin\Model\Vacation\VacationMessageInspector;
+use PostfixAdmin\Model\Vacation\VacationRepository;
+use PostfixAdmin\Model\Vacation\VacationTransport;
 use Symfony\Component\Filesystem\Filesystem;
 use PDO;
 use PHPUnit\Framework\TestCase;

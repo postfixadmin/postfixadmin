@@ -17,6 +17,13 @@ namespace PostfixAdmin\VirtualVacation;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use PostfixAdmin\Model\Vacation\InvalidVacationConfiguration;
+use PostfixAdmin\Model\Vacation\MessageDataException;
+use PostfixAdmin\Model\Vacation\VacationMessageInspector;
+use PostfixAdmin\Model\Vacation\VacationPipe;
+use PostfixAdmin\Model\Vacation\VacationRepository;
+use PostfixAdmin\Model\Vacation\VacationTransport;
+use PostfixAdmin\Model\Vacation\VacationTransportMap;
 use RuntimeException;
 use Throwable;
 
@@ -441,7 +448,7 @@ final class VacationCli
 
     private function loadSupportClass(string $name, ?string $root): void
     {
-        $class = __NAMESPACE__ . '\\' . $name;
+        $class = 'PostfixAdmin\\Model\\Vacation\\' . $name;
         if (class_exists($class, false)) {
             return;
         }

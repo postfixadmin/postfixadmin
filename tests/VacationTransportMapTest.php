@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\Tests;
 
-use PostfixAdmin\VirtualVacation\VacationTransportMap;
+use PostfixAdmin\Model\Vacation\VacationTransportMap;
 use PDO;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

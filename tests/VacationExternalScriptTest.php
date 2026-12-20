@@ -26,7 +26,7 @@ final class VacationExternalScriptTest extends TestCase
             touch($root.'/config.local.php');
             file_put_contents($root.'/model/Vacation/PostfixCommand.php', <<<'PHP'
 <?php
-namespace PostfixAdmin\VirtualVacation;
+namespace PostfixAdmin\Model\Vacation;
 final class PostfixCommand {
     public static function run(array $command): string { return $command[1] === '-M' ? '' : '1'; }
 }
@@ -34,7 +34,7 @@ PHP);
             copy($source.'/model/Vacation/VacationPipe.php', $root.'/model/Vacation/VacationPipe.php');
             file_put_contents($root.'/model/Vacation/VacationTransportMap.php', <<<'PHP'
 <?php
-namespace PostfixAdmin\VirtualVacation;
+namespace PostfixAdmin\Model\Vacation;
 final class VacationTransportMap {
     public function check(...$arguments): string { return 'fixture map loaded'; }
 }

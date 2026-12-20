@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 use PostfixAdmin\VirtualVacation\VacationCli;
-use PostfixAdmin\VirtualVacation\VacationMessageInspector;
-use PostfixAdmin\VirtualVacation\VacationReplyComposer;
-use PostfixAdmin\VirtualVacation\VacationRepository;
+use PostfixAdmin\Model\Vacation\VacationMessageInspector;
+use PostfixAdmin\Model\Vacation\VacationReplyComposer;
+use PostfixAdmin\Model\Vacation\VacationRepository;
 
 require_once dirname(__DIR__) . '/scripts/vacation.php';
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PostfixAdmin\Tests;
 
-use PostfixAdmin\VirtualVacation\VacationPipe;
+use PostfixAdmin\Model\Vacation\VacationPipe;
 use Symfony\Component\Filesystem\Filesystem;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PostfixAdmin\VirtualVacation;
+namespace PostfixAdmin\Model\Vacation;
 
 use RuntimeException;
 
