@@ -224,6 +224,18 @@ PostfixAdmin.
 The files in the DOCUMENTS/ directory explain which settings you need to
 do/change.
 
+### Vacation setup and upgrades
+
+Follow the [setup example](DOCUMENTS/VACATION-EXAMPLE.md) and
+[upgrade guide](DOCUMENTS/VACATION.md#14-upgrade-an-existing-installation).
+Run `php scripts/vacation.php --check` before changing Postfix.
+If `master.cf` calls `vacation.pl` or the retired PHP launcher, review the
+proposed switch to `scripts/vacation.php` with `sudo php scripts/vacation.php --fix`.
+
+Replace `scripts/examples/vacation-cron.php` with
+`php /path/to/postfixadmin/scripts/vacation.php --expire` on the same schedule.
+Keep one job. Add `--dry-run` to preview the count.
+
 # And finally 
 
 If you need help, we'd suggest checking the issue tracker on GitHub: https://github.com/postfixadmin/postfixadmin and/or

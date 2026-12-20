@@ -242,6 +242,9 @@ $PALANG['reply_once'] = 'eenmalige beantwoording';
 $PALANG['reply_every_mail'] = 'Beantwoord elke keer';
 $PALANG['reply_once_per_day'] = 'Beantwoord een keer per dag';
 $PALANG['reply_once_per_week'] = 'Beantwoord een keer per week';
+$PALANG['reply_custom'] = 'Aangepast'; # XXX
+$PALANG['reply_hours'] = 'Uren'; # XXX
+$PALANG['reply_days'] = 'Dagen'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Laat de laatste %s actie\'s zien van ';
 $PALANG['pViewlog_welcome_all'] = 'Laat de laatste %s actie\'s zien ';

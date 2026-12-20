@@ -2,6 +2,43 @@
 
 class AliasHandlerTest extends \PHPUnit\Framework\TestCase
 {
+    public function testExpireVacation(): void
+    {
+        $email = 'alice@example.com';
+        $this->addDomain('example.com', 'admin');
+        $this->addMailboxAlias($email, 'example.com');
+        $_SESSION = [];
+        $handler = new VacationHandler($email);
+        try {
+            $this->assertTrue($handler->set_away('Away', 'Reply', 0, new DateTimeImmutable('-3 days'), new DateTimeImmutable('-1 day')));
+            db_execute('INSERT INTO vacation_notification (on_vacation, notified, notified_at) VALUES (?, ?, CURRENT_TIMESTAMP)', [$email, 'sender@example.org'], true);
+            $this->assertSame(1, VacationHandler::expireDue(true)['expired']);
+            $this->assertTrue($handler->check_vacation());
+            $this->assertStringContainsString('#', db_query_one('SELECT goto FROM alias WHERE address = ?', [$email])['goto']);
+            if (db_sqlite()) {
+                db_execute("CREATE TEMP TRIGGER reject_cleanup BEFORE DELETE ON vacation_notification BEGIN SELECT RAISE(ABORT, 'test failure'); END", [], true);
+                try {
+                    $this->assertSame(1, VacationHandler::expireDue(false)['failed']);
+                    $this->assertTrue($handler->check_vacation());
+                    $this->assertSame(1, VacationHandler::expireDue(true)['expired']);
+                } finally {
+                    db_execute('DROP TRIGGER reject_cleanup', [], true);
+                }
+            }
+            $this->assertSame(['expired' => 1, 'skipped' => 0, 'failed' => 0], VacationHandler::expireDue(false));
+            $this->assertFalse($handler->check_vacation());
+            $this->assertSame($email, db_query_one('SELECT goto FROM alias WHERE address = ?', [$email])['goto']);
+            $this->assertNull(db_query_one('SELECT notified FROM vacation_notification WHERE on_vacation = ?', [$email]));
+            $this->assertSame(0, VacationHandler::expireDue(false)['expired']);
+            $this->assertTrue($handler->set_away('Away', 'Reply', 0, new DateTimeImmutable('-3 days'), new DateTimeImmutable('+1 day')));
+            $this->assertSame(0, VacationHandler::expireDue(false)['expired']);
+            $this->assertTrue($handler->check_vacation());
+        } finally {
+            db_delete('vacation_notification', 'on_vacation', $email);
+            db_delete('vacation', 'email', $email);
+        }
+    }
+
     protected function setUp(): void
     {
         // Fake being an admin.

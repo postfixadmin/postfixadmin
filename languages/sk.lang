@@ -240,6 +240,9 @@ $PALANG['reply_once'] = 'Odpovedať raz';
 $PALANG['reply_every_mail'] = 'Odpovedať na každú správu';
 $PALANG['reply_once_per_day'] = 'Odpovedať raz za deň';
 $PALANG['reply_once_per_week'] = 'Odpovedať raz za týždeň';
+$PALANG['reply_custom'] = 'Vlastné'; # XXX
+$PALANG['reply_hours'] = 'Hodiny'; # XXX
+$PALANG['reply_days'] = 'Dni'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Prehľad %s posledných akcií pre ';
 $PALANG['pViewlog_welcome_all'] = 'Prehľad %s posledných akcií ';

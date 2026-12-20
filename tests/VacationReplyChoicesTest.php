@@ -5,7 +5,7 @@ require_once dirname(__DIR__) . '/model/VacationReplyIntervals.php';
 class VacationReplyChoicesTest extends \PHPUnit\Framework\TestCase
 {
     #[\PHPUnit\Framework\Attributes\DataProvider('replyChoices')]
-    public function testConfigurationPreservesNumericLocalOverrides(?array $local, array $expected, ?string $ini = null): void
+    public function testConfigurationPreservesNumericLocalOverrides(?array $local, array $expected): void
     {
         global $CONF;
         $original = $CONF;
@@ -22,44 +22,31 @@ class VacationReplyChoicesTest extends \PHPUnit\Framework\TestCase
                 );
             }
             require $directory . '/config.inc.php';
-            if ($ini !== null) {
-                file_put_contents($directory . '/vacation.ini', $ini);
-            }
-            $choices = VacationReplyIntervals::load(
-                $CONF['vacation_choice_of_reply'],
-                $directory . '/vacation.ini'
-            );
+            $choices = $CONF['vacation_choice_of_reply'];
             $this->assertSame($expected, $choices);
         } finally {
             $CONF = $original;
             if (file_exists($directory . '/config.local.php')) {
                 unlink($directory . '/config.local.php');
             }
-            if (file_exists($directory . '/vacation.ini')) {
-                unlink($directory . '/vacation.ini');
-            }
-            unlink($directory . '/config.inc.php');
             rmdir($directory);
         }
     }
 
-    public function testDisabledIniLoadingPreservesChoices(): void
+    public function testCustomIntervalsAndLegacyValues(): void
     {
-        $fallback = [3600 => 'x_hour'];
-        $this->assertSame($fallback, VacationReplyIntervals::load($fallback, ''));
-    }
-
-    public function testMalformedIniFailsWithoutParserDetails(): void
-    {
-        $path = tempnam(sys_get_temp_dir(), 'pfa-reply-invalid-');
-        try {
-            file_put_contents($path, "[reply_intervals\n");
-            $this->expectException(\RuntimeException::class);
-            $this->expectExceptionMessage('Cannot read or parse the Vacation INI configuration');
-            VacationReplyIntervals::load([0 => 'reply_once'], $path);
-        } finally {
-            unlink($path);
+        $presets = [0 => 'reply_once', 86400 => 'reply_once_per_day', 604800 => 'reply_once_per_week'];
+        $this->assertSame(7200, VacationReplyIntervals::seconds('custom', '2', 'hours', 0, $presets));
+        $this->assertSame(172800, VacationReplyIntervals::seconds('custom', '2', 'days', 0, $presets));
+        $this->assertSame('custom', VacationReplyIntervals::form(7200, $presets)['selection']);
+        $this->assertSame('days', VacationReplyIntervals::form(172800, $presets)['unit']);
+        $this->assertSame('75', VacationReplyIntervals::form(75, $presets)['selection']);
+        $this->assertSame(75, VacationReplyIntervals::seconds('75', '', '', 75, $presets));
+        $this->assertNull(VacationReplyIntervals::seconds('1', '', '', 0, $presets));
+        foreach (['', '0', '-1', '1.5', '596524', '999999999999999999999'] as $value) {
+            $this->assertNull(VacationReplyIntervals::seconds('custom', $value, 'hours', 0, $presets));
         }
+        $this->assertNull(VacationReplyIntervals::seconds('custom', '1', 'weeks', 0, $presets));
     }
 
     public static function replyChoices(): array
@@ -78,21 +65,6 @@ class VacationReplyChoicesTest extends \PHPUnit\Framework\TestCase
                 [0 => 'reply_once', 1 => 'reply_every_mail', 86400 => 'reply_once_per_day', 3600 => 'x_hour'],
             ],
             'empty local choices remain empty' => [[], []],
-            'INI section overrides effective local choices' => [
-                [3600 => 'x_hour'],
-                [0 => 'reply_once', 86400 => 'reply_once_per_day', 604800 => 'reply_once_per_week'],
-                "[reply_intervals]\nonce = 0\n; every = 1\nday = 86400\nweek = 604800\n",
-            ],
-            'absent section preserves effective local choices' => [
-                [3600 => 'x_hour'],
-                [3600 => 'x_hour'],
-                "[reply]\naccount_name = true\n",
-            ],
-            'every mail remains opt-in' => [
-                null,
-                [1 => 'reply_every_mail'],
-                "[reply_intervals]\nevery = 1\n",
-            ],
         ];
     }
 }

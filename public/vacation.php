@@ -79,13 +79,7 @@ $error = 0;
 $vh = new VacationHandler($fUsername);
 
 require_once dirname(__DIR__) . '/model/VacationReplyIntervals.php';
-$choice_of_reply = VacationReplyIntervals::load(
-    Config::read_array('vacation_choice_of_reply'),
-    Config::read_string('vacation_config')
-);
-foreach (array_keys($choice_of_reply) as $key) {
-    $choice_of_reply[$key] = Config::Lang($choice_of_reply[$key]);
-}
+$presets = Config::read_array('vacation_choice_of_reply');
 
 $tUseremail = $fUsername;
 $tInterval_Time = null;
@@ -116,6 +110,9 @@ if (is_array($details)) {
 }
 
 
+$currentInterval = (int)($tInterval_Time ?? array_key_first($presets) ?? 0);
+$interval = VacationReplyIntervals::form($currentInterval, $presets);
+
 if ($_SERVER['REQUEST_METHOD'] == "GET") {
     if ($vh->check_vacation()) {
         flash_info(sprintf($PALANG['pUsersVacation_welcome_text'], $tUseremail));
@@ -142,7 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     $tBody = safepost('fBody');
     $fBody = $tBody;
 
-    $tInterval_Time = safepost('fInterval_Time');
+    $interval['selection'] = safepost('fInterval_Time');
+    $interval['amount'] = safepost('fIntervalAmount', '1');
+    $interval['unit'] = safepost('fIntervalUnit', 'hours');
 
     $action = safepost('action');
 
@@ -154,12 +153,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $tBody = html_entity_decode($PALANG['pUsersVacation_body_text'], ENT_QUOTES, 'UTF-8');
     }
 
-    if (isset($choice_of_reply[$tInterval_Time])) {
-        $fInterval_Time = (int)$tInterval_Time;
-    } else {
-        $fInterval_Time = 0;
-    }
-
     // if they've set themselves change OR back, delete any record of vacation emails.
     // the user is going away - set the goto alias and vacation table as necessary.
 
@@ -167,12 +160,12 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
 
     if ($action == 'fChange') {
 
-        ## check if ActiveUntil is not back in time,
-        ## because vacation.pl will report SMTP recipient $smtp_recipient which resolves to $email does not have an active vacation (rv: $rv, email: $email)"
-        ## and will not send message
-
         # Should really be storing a timezone in the datetime field.
-        if (($tActiveUntil >= $now && ($tActiveUntil >= $tActiveFrom))) {
+        $fInterval_Time = VacationReplyIntervals::seconds($interval['selection'], $interval['amount'], $interval['unit'], $currentInterval, $presets);
+        if ($fInterval_Time === null) {
+            flash_error(sprintf($PALANG['invalid_value_given'], $PALANG['pVacation_reply_delay_time']));
+            $error = 1;
+        } elseif (($tActiveUntil >= $now && ($tActiveUntil >= $tActiveFrom))) {
             if (!$vh->set_away($fSubject, $fBody, $fInterval_Time, $tActiveFrom, $tActiveUntil)) {
                 $error = 1;
             }
@@ -230,8 +223,7 @@ $smarty->assign('tSubject', $tSubject);
 $smarty->assign('tBody', $tBody);
 $smarty->assign('tActiveFrom', $tActiveFrom->format('Y-m-d\TH:i'));
 $smarty->assign('tActiveUntil', $tActiveUntil->format('Y-m-d\TH:i'));
-$smarty->assign('select_options', $choice_of_reply);
-$smarty->assign('tInterval_Time', $tInterval_Time);
+$smarty->assign('interval', $interval);
 $smarty->assign('smarty_template', 'vacation');
 $smarty->display('index.tpl');
 

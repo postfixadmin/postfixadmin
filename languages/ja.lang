@@ -243,6 +243,9 @@ $PALANG['reply_once'] = '一度だけ返信';
 $PALANG['reply_every_mail'] = 'メールごとに返信';
 $PALANG['reply_once_per_day'] = '毎日返信';
 $PALANG['reply_once_per_week'] = '週に一度返信';
+$PALANG['reply_custom'] = 'カスタム'; # XXX
+$PALANG['reply_hours'] = '時間'; # XXX
+$PALANG['reply_days'] = '日'; # XXX
 
 $PALANG['pViewlog_welcome'] = '過去 %s 個のアクション ';
 $PALANG['pViewlog_welcome_all'] = 'View the last %s actions '; # XXX

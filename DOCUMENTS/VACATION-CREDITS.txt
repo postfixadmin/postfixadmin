@@ -1,4 +1,4 @@
-This file is not exhaustive. 
+This file is not exhaustive.
 
 Please feel free to add yourself and a summary of changes to this file at the bottom if creating a pull request.
 
@@ -77,7 +77,7 @@ Additional authors:
 2012-04-19  Jan Kruis <jan at crossreference dot nl>
             change SQL query for vacation into function.
             Add sub get_interval()
-            Gives the user the option to set the interval time ( 0 = one reply, 1 = autoreply, > 1 = Delay reply ) 
+            Gives the user the option to set the interval time ( 0 = one reply, 1 = autoreply, > 1 = Delay reply )
             See https://sourceforge.net/tracker/?func=detail&aid=3508083&group_id=191583&atid=937966
 
 2012-06-18  Christoph Lechleitner <christoph.lechleitner@iteg.at>
@@ -87,9 +87,9 @@ Additional authors:
 
 2017-07-14  Thomas Kempf <tkempf@hueper.de>
             Replacing deprecated Mail::Sender by Email::Sender
-            Add configuration parameter $no_vacation_pattern in order to exlude specific alias-recipients from 
+            Add configuration parameter $no_vacation_pattern in order to exlude specific alias-recipients from
             sending vacation mails, even if one or multiple of the recipients the alias points to has vacation
-            currently active. 
+            currently active.
 
 2022-10-20  Jan Kruis <jan@crossreference.nl>
             Add configuration parameter $replace_from ,$replace_until and $date_format for the subroutine replace_string
@@ -116,3 +116,18 @@ Additional authors:
             diagnostics, native configuration generation, an interactive SMTP
             test, safe message inspection, complete Vacation processing and
             delivery, documentation, and unit tests.
+
+2026-12-18  Rodrigo Cortés Cano (@TrapoSAMA)
+            Led the first major redesign of Virtual Vacation after the
+            migration from Perl to PHP. Moved message processing into
+            shared PostfixAdmin services and unified transport, diagnostics
+            and expiration in scripts/vacation.php. Added MySQL
+            transport migration, Postfix service
+            checks and setup, and confirmation before switching legacy
+            script paths. Added integration tests and a complete setup
+            and migration guide.
+
+2026-12-19  Rodrigo Cortés Cano (@TrapoSAMA)
+            Added custom reply intervals per mailbox in both portals.
+            Separated web and expiration settings from the Postfix
+            transport configuration in vacation.ini.

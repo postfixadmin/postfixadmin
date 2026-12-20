@@ -239,6 +239,9 @@ $PALANG['reply_once'] = 'Bir kez yanıtla';
 $PALANG['reply_every_mail'] = 'Her e-posta iletisinde yanıtla';
 $PALANG['reply_once_per_day'] = 'Günde bir kez yanıtla';
 $PALANG['reply_once_per_week'] = 'Haftada bir kez yanıtla';
+$PALANG['reply_custom'] = 'Özel'; # XXX
+$PALANG['reply_hours'] = 'Saat'; # XXX
+$PALANG['reply_days'] = 'Gün'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Son %s hareketi:';
 $PALANG['pViewlog_welcome_all'] = 'Son %s hareketi görüntüle ';
