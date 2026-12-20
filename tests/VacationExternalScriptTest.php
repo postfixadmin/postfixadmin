@@ -8,7 +8,7 @@ use Symfony\Component\Filesystem\Filesystem;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
-require_once dirname(__DIR__) . '/VIRTUAL_VACATION/vacation.php';
+require_once dirname(__DIR__) . '/scripts/vacation.php';
 
 final class VacationExternalScriptTest extends TestCase
 {

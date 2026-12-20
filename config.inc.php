@@ -454,7 +454,7 @@ $CONF['transport_default'] = 'virtual';
 //
 
 // If you want to use virtual vacation for you mailbox users set this to 'YES'.
-// NOTE: Make sure that you install the vacation module. (See VIRTUAL-VACATION/)
+// NOTE: Make sure that you install the vacation module. (See DOCUMENTS/VACATION.md)
 $CONF['vacation'] = 'NO';
 
 // This is the autoreply domain that you will need to set in your Postfix

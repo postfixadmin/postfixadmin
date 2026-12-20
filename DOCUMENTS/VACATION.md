@@ -16,15 +16,9 @@ automatic replies, duplicate suppression and scheduled expiration.
 | Preview expiration | `php scripts/vacation.php --expire --dry-run` | Counts expired records |
 | Process expiration | `php scripts/vacation.php --expire` | Deactivates expired replies |
 
-See [credits](VACATION-CREDITS.txt) and [sample messages](../tests/Fixtures/Vacation/).
+See [credits](VACATION-CREDITS.txt) and [sample messages](../tests/fixtures/vacation/).
 
 ## 1. Install the transport
-
-The original `VIRTUAL_VACATION/vacation.php` and `scripts/examples/vacation-cron.php`
-paths remain available in the source tree. Perl installations can keep using
-`VIRTUAL_VACATION/vacation.pl`. A confirmed switch updates the Postfix command
-and keeps these files intact. Install the matching `model/Vacation/` services
-before upgrading an external PHP launcher.
 
 Automatic SQL map repair applies only to MySQL alias_domain maps. Check
 PostgreSQL, SQLite, custom maps and domain.transport routes manually.
@@ -586,10 +580,9 @@ PHP or Perl interpreter. Custom wrappers and unsupported options require manual 
 
 | Existing command | After confirmation |
 | --- | --- |
-| In-tree PHP path | Update the command and retain the compatibility launcher. |
 | External PHP copy such as `/opt/postfixadmin/vacation.php` | Remove only the confirmed old PHP path after verifying the new service. No link or backup is created. |
 | Perl script | Change the Postfix command only. Leave the Perl script and its configuration untouched. Import or review settings separately before switching. |
-| Retired project path `ADDITIONS/VIRTUAL_VACATION/vacation.php` | Update the pipe even if the old file has already been removed. No directory or link is created there. |
+| Retired project paths `VIRTUAL_VACATION/vacation.php` and `ADDITIONS/VIRTUAL_VACATION/vacation.php` | Update the pipe even if the old file has already been removed. No directory or link is created there. |
 | Current project launcher | Redundant path arguments can be removed after confirmation. |
 
 For a recognized legacy path, `--fix` prints the current and proposed service
@@ -601,7 +594,8 @@ Declining, an empty answer, EOF or `--non-interactive` leaves this run read-only
 directly and retains the service account, flags and process limit. If updating
 the service fails, the tool attempts to restore the original command and leaves the old PHP file in place. Review the result before reloading Postfix.
 
-1. Stage the full application before switching paths. If the current pipe
+1. The release no longer includes `VIRTUAL_VACATION/` or the example cron script.
+   Back up the existing installation and stage the full application before switching paths. If the current pipe
    points into the retired project directory, plan the change before removing
    that installation. Replace the old `scripts/examples/vacation-cron.php` invocation
    with `php /path/to/postfixadmin/scripts/vacation.php --expire` using the same

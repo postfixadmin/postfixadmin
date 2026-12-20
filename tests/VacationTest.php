@@ -8,7 +8,7 @@ use PostfixAdmin\VirtualVacation\VacationMessageInspector;
 use PostfixAdmin\VirtualVacation\VacationReplyComposer;
 use PostfixAdmin\VirtualVacation\VacationRepository;
 
-require_once dirname(__DIR__) . '/VIRTUAL_VACATION/vacation.php';
+require_once dirname(__DIR__) . '/scripts/vacation.php';
 
 final class VacationShortWriteStream
 {
@@ -499,7 +499,7 @@ PHP);
 
     public function testHistoricalMessageFixtures(): void
     {
-        $fixtureDirectory = dirname(__DIR__) . '/VIRTUAL_VACATION/tests';
+        $fixtureDirectory = __DIR__ . '/fixtures/vacation';
         $inspector = new VacationMessageInspector();
         $configuration = ['vacation_domain' => 'autoreply.example.org'];
         $cases = [

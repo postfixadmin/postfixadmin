@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
-require_once dirname(__DIR__) . '/VIRTUAL_VACATION/vacation.php';
+require_once dirname(__DIR__) . '/scripts/vacation.php';
 
 final class VacationTransportTest extends TestCase
 {

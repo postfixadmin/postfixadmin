@@ -118,7 +118,10 @@ final class VacationPipe
         [, $prefix, $interpreter, $source, $arguments] = $match;
         $project = $configRoot;
         $target = $project.'/scripts/vacation.php';
-        $retiredPath = $source === $project.'/ADDITIONS/VIRTUAL_VACATION/vacation.php';
+        $retiredPath = in_array($source, [
+            $project.'/VIRTUAL_VACATION/vacation.php',
+            $project.'/ADDITIONS/VIRTUAL_VACATION/vacation.php',
+        ], true);
         if (($source === $target && ! str_contains($arguments, '--postfixadmin-root')) || (! $retiredPath && ! str_ends_with($source, '.pl') && ! is_file($source)) || ! is_file($target)) {
             return null;
         }
@@ -133,8 +136,7 @@ final class VacationPipe
         if ($source === $target && preg_replace('/\s+/', ' ', $entry) === preg_replace('/\s+/', ' ', $candidate)) {
             return null;
         }
-        // The in-tree compatibility launcher remains part of the installation.
-        $fingerprint = $source === $project.'/VIRTUAL_VACATION/vacation.php' ? null : $this->legacyFingerprint($source, $target);
+        $fingerprint = $this->legacyFingerprint($source, $target);
 
         return compact('entry', 'candidate', 'source', 'target', 'fingerprint');
     }

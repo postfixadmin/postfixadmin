@@ -10,7 +10,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
-require_once dirname(__DIR__) . '/VIRTUAL_VACATION/vacation.php';
+require_once dirname(__DIR__) . '/scripts/vacation.php';
 
 final class VacationPipeTest extends TestCase
 {
@@ -156,6 +156,18 @@ final class VacationPipeTest extends TestCase
     }
 
     public function test_migrate_removed_project_path_without_recreating_the_directory(): void
+    {
+        $pipe = $this->migratingPipe();
+        $this->service = str_replace('/vacation.php', '/VIRTUAL_VACATION/vacation.php', $this->service);
+        $plan = $pipe->migration(null, $this->dir);
+        self::assertNotNull($plan);
+        self::assertNull($plan['fingerprint']);
+        $pipe->migrate($plan, null, $this->dir);
+        self::assertStringContainsString($this->dir.'/scripts/vacation.php', $this->service);
+        self::assertDirectoryDoesNotExist($this->dir.'/VIRTUAL_VACATION');
+    }
+
+    public function test_migrate_removed_additions_path_without_recreating_the_directory(): void
     {
         $pipe = $this->migratingPipe();
         $this->service = str_replace('/vacation.php', '/ADDITIONS/VIRTUAL_VACATION/vacation.php', $this->service);
