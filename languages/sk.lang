@@ -164,6 +164,7 @@ $PALANG['alias_points_to_itself'] = 'Alias may not point to itself'; # XXX
 
 $PALANG['pEdit_alias_welcome'] = 'Upraviť alias';
 $PALANG['pEdit_alias_help'] = 'Jeden záznam na riadok.';
+$PALANG['pEdit_alias_active_warning'] = 'Disabling this forward also stops messages received through related alias domains.'; # XXX
 $PALANG['alias'] = 'Alias';
 $PALANG['to'] = 'Cieľ';
 $PALANG['alias_goto_default'] = 'Default "To" address'; # XXX

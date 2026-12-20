@@ -107,6 +107,9 @@
                                         </span>
                                     {/if}
                                 {else}
+                                    {if $table == 'alias' && $key == 'active' && $boolconf_alias_domain}
+                                        <span class="form-text text-warning d-block">{$PALANG.pEdit_alias_active_warning}</span>
+                                    {/if}
                                     {if $fielderror.{$key}}
                                         <span class="form-text text-danger">{$fielderror.{$key}}</span>
                                     {else}
