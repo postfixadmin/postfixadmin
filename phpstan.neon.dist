@@ -1,3 +1,3 @@
 parameters:
     scanFiles:
-        - model/FetchmailRunner.php
+        - model/Fetchmail/Runner.php

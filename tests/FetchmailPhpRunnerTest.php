@@ -5,22 +5,28 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 use PostfixAdmin\Fetchmail\Rules;
 
-require_once dirname(__DIR__) . '/model/FetchmailRunner.php';
+require_once dirname(__DIR__) . '/model/Fetchmail/Runner.php';
 
 final class FetchmailPhpRunnerTest extends TestCase
 {
-    public function testStandaloneFetchmailScriptMatchesTheApplicationRunner(): void
+    public function testCliDelegatesToRunnerAndPropagatesExitStatus(): void
     {
         $script = dirname(__DIR__) . '/scripts/fetchmail.php';
-        self::assertSame("#!/usr/bin/env php\n" . file_get_contents(dirname(__DIR__) . '/model/FetchmailRunner.php'), file_get_contents($script));
         if (PHP_OS_FAMILY !== 'Windows') {
             self::assertTrue(is_executable($script));
+        }
+        foreach (['--help' => 0, '--invalid' => 1] as $option => $expected) {
+            $process = proc_open([PHP_BINARY, $script, $option], [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes, sys_get_temp_dir());
+            self::assertIsResource($process);
+            $output = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            self::assertSame($expected, proc_close($process));
+            self::assertStringContainsString($expected === 0 ? 'Usage:' : 'Invalid arguments', $output);
         }
     }
 
     public function testFetchmailCreatesPrivateRuntimeDirectoryAndPreservesExistingPermissions(): void
     {
-        require_once dirname(__DIR__) . '/model/FetchmailRunner.php';
         $dir = sys_get_temp_dir() . '/pfa-run-' . bin2hex(random_bytes(12));
         try {
             \PostfixAdmin\Fetchmail\ensureRunDirectory($dir);
@@ -137,6 +143,7 @@ final class FetchmailPhpRunnerTest extends TestCase
         $smarty->configLoad('menu.conf');
         $smarty->setEscapeHtml(true);
         $smarty->registerPlugin('function', 'CSRF_Token', static fn (): string => 'test-token');
+        $CONF = ['admin_name' => 'Test administrator'];
         require dirname(__DIR__) . '/languages/en.lang';
         $fields = array_fill_keys(['mailbox', 'src_user', 'src_server', 'active', 'returned_text'], [
             'display_in_list' => 1, 'label' => 'Field', 'type' => 'text',

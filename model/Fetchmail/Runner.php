@@ -101,7 +101,7 @@ function postfixAdminConfigDirectory(?string $explicit): ?string
         $explicit = $environment;
     }
     $candidates = $explicit === null
-        ? [dirname(__DIR__), '/var/www/html/postfixadmin', '/var/www/postfixadmin', '/usr/share/postfixadmin', '/opt/postfixadmin']
+        ? [dirname(__DIR__, 2), '/var/www/html/postfixadmin', '/var/www/postfixadmin', '/usr/share/postfixadmin', '/opt/postfixadmin']
         : [$explicit];
     foreach ($candidates as $candidate) {
         $resolved = realpath($candidate);
@@ -855,8 +855,4 @@ function checkConnection(array $rule, string $binary, string $allowedEndpoints):
         }
         rmdir($directory);
     }
-}
-
-if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
-    exit(main($argv));
 }

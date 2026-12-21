@@ -118,15 +118,15 @@ options are outside the built-in check.
 
 ## CLI and web validation
 
-Run `scripts/fetchmail.php` with PHP CLI. On a separate polling host, copy
-that single file to any readable path outside the web root and configure a
-standalone INI. You may rename the file. Update existing cron entries to
-point to the chosen location.
+Run `scripts/fetchmail.php` from the PostfixAdmin installation. The CLI entry
+point loads `model/Fetchmail/Runner.php` relative to its own location and
+returns the runner's exit status. Web validation loads the same implementation
+without starting a poll. The cron working directory does not matter.
 
-The web application loads `model/FetchmailRunner.php` for connection validation.
-The executable standalone script contains the same PHP source with a leading
-`#!/usr/bin/env php` line. Keep the script executable (0755) when updating it.
-You can invoke it directly or pass it to PHP CLI.
+If you previously copied the PHP script elsewhere, update cron to call the
+installed entry point. Keep the existing INI and pass its path with
+`--config` if necessary. Verify with `--check-config` as the cron account
+before switching. Avoid scheduling both copies.
 
 ## Runtime directory
 
@@ -175,7 +175,7 @@ Run `crontab -e` as the user that will run Fetchmail. This example checks
 for due rules every five minutes:
 
 ~~~cron
-*/5 * * * * /usr/bin/php /usr/local/bin/fetchmail.php
+*/5 * * * * /usr/bin/php /var/www/postfixadmin/scripts/fetchmail.php
 ~~~
 
 ### System cron file
@@ -186,7 +186,7 @@ the cron user. Replace `apache` with the account selected above. This example ch
 fifteen minutes:
 
 ~~~cron
-*/15 * * * * apache /usr/bin/php /usr/local/bin/fetchmail.php
+*/15 * * * * apache /usr/bin/php /var/www/postfixadmin/scripts/fetchmail.php
 ~~~
 
 In both examples, use the actual paths to your PHP CLI and `fetchmail.php`.

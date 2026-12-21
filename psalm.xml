@@ -14,8 +14,6 @@
             <directory name="templates_c" />
             <directory name="ADDITIONS/" />
             <directory name="scripts/examples" />
-            <!-- Standalone copy of model/FetchmailRunner.php, checked by PHPUnit. -->
-            <file name="scripts/fetchmail.php" />
         </ignoreFiles>
     </projectFiles>
 
