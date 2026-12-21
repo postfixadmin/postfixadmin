@@ -1,0 +1,12 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+require_once dirname(__DIR__) . '/model/Fetchmail/Runner.php';
+
+exit(\PostfixAdmin\Fetchmail\main($argv));

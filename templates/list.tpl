@@ -66,6 +66,9 @@
                 {include file="_pagination.tpl" pagination=$pagination pagination_label=$pagination_label}
             </div>
         {/if}
+        {if $table == 'fetchmail'}
+            {include file="_fetchmail-list.tpl"}
+        {else}
         {if $table == 'domain'}
             <div class="domain-list-scroll">
         {elseif $table == 'alias' || $table == 'aliasdomain'}
@@ -212,6 +215,7 @@
             </tbody>
         </table>
         {if $table == 'domain' || $table == 'alias' || $table == 'aliasdomain'}</div>{/if}
+        {/if}
         {if isset($pagination) && $pagination}
             <div class="mt-3">
                 {include file="_pagination.tpl" pagination=$pagination pagination_label=$pagination_label}

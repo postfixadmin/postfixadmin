@@ -1,5 +1,7 @@
 # Fetching external mail with fetchmail.pl
 
+The [PHP runner](FETCHMAIL_PHP.md) is also available. Its setup can import the Perl configuration and validate the new configuration before switching the scheduled job.
+
 PostfixAdmin lets users and admins store accounts on remote POP3/IMAP servers
 in the *Fetch Email* tab. PostfixAdmin itself only saves these entries in the
 `fetchmail` table. The mail is fetched by `ADDITIONS/fetchmail.pl`, which you
@@ -70,14 +72,14 @@ The database user only needs `SELECT` and `UPDATE` on the `fetchmail` table.
 ## Running it
 
 Copy `ADDITIONS/fetchmail.pl` to e.g. `/usr/local/bin/fetchmail.pl`, make it
-executable and run it every minute, e.g. from `/etc/cron.d/postfixadmin-fetchmail`:
+executable and run it every five minutes, e.g. from `/etc/cron.d/postfixadmin-fetchmail`:
 
 ```
-* * * * * fetchmail /usr/local/bin/fetchmail.pl >/dev/null 2>&1
+*/5 * * * * fetchmail /usr/local/bin/fetchmail.pl >/dev/null 2>&1
 ```
 
 Use a dedicated user (here `fetchmail`) that can read the config file and write
-to `$run_dir`. Running it every minute is fine. Each entry has a *poll time* (in
+to `$run_dir`. Each entry has a *poll time* (in
 minutes, default 10), and the script skips entries that were fetched more
 recently than that. A lock file prevents overlapping runs.
 

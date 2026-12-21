@@ -2475,3 +2475,8 @@ function upgrade_1859()
         }
     }
 }
+
+function upgrade_1860(): void
+{
+    _db_add_field('fetchmail', 'validation_state', "VARCHAR(80) NOT NULL DEFAULT ''");
+}
