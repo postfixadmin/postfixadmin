@@ -121,6 +121,18 @@ map{
 
 	syslog("info","fetch ${src_user}@${src_server} for ${mailbox}");
 
+	# fetchmail's rc syntax has no escape for quote characters, so a value containing
+	# a single quote or a control character could end its string and add rc directives
+	# (e.g. preconnect/mda). Refuse such entries instead of writing them into the rc file.
+	my $unsafe = 0;
+	foreach my $value ($mailbox, $src_server, $src_user, decode_base64($src_password), $src_folder) {
+		$unsafe = 1 if (defined($value) && $value =~ /['\x00-\x1f\x7f]/);
+	}
+	if ($unsafe) {
+		syslog("err", "fetchmail entry ${id} skipped: single quote or control character in a field");
+		$dbh->do("UPDATE fetchmail SET returned_text=".$dbh->quote("entry skipped: single quote or control character in a field").", date=now() WHERE id=".$id);
+	} else {
+
 	$cmd="user '${src_user}' there with password '".escape_password(decode_base64($src_password))."'";
 	$cmd.=" folder '${src_folder}'" if ($src_folder);
 
@@ -166,6 +178,7 @@ TXT
 
   $sql="UPDATE fetchmail SET returned_text=".$dbh->quote($ret).", date=now() WHERE id=".$id;
   $dbh->do($sql);
+	}
 }@{$dbh->selectall_arrayref($sql)};
 
 $lockmgr->unlock($lock_file);
