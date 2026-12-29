@@ -44,6 +44,27 @@ final class VacationTransportTest extends TestCase
         $transport->process($incoming, self::CONFIG, fn () => self::fail('Unexpected reply'), fn () => null);
     }
 
+    public function test_reply_preserves_utf8_and_dates_over_seven_bit_smtp(): void
+    {
+        $db = $this->database();
+        $text = str_repeat("Citt\u{00e0} = ma\u{00f1}ana \u{65e5}\u{1f600} ", 8);
+        $db->prepare('UPDATE vacation SET body = ?')->execute([$text."\n.<%From_Date>\r<%Until_Date>"]);
+        $incoming = (new VacationMessageInspector())->inspectHeaders(self::HEADERS, self::SENDER, self::TARGET, self::CONFIG);
+        $transport = new VacationTransport(fn () => new VacationRepository($db, [], 'sqlite'));
+        $reply = null;
+        $transport->process($incoming, self::CONFIG, function ($from, $to, $message) use (&$reply) {
+            $reply = $message;
+        }, fn () => null);
+
+        self::assertNotNull($reply);
+        [$headers, $body] = explode("\r\n\r\n", $reply, 2);
+        self::assertStringContainsString('Content-Type: text/plain; charset=UTF-8', $headers);
+        self::assertStringContainsString('Content-Transfer-Encoding: quoted-printable', $headers);
+        self::assertDoesNotMatchRegularExpression('/[^\x00-\x7F]/', $body);
+        self::assertLessThanOrEqual(76, max(array_map('strlen', explode("\r\n", $body))));
+        self::assertSame($text."\r\n.2000-01-01\r\n2099-01-01\r\n", quoted_printable_decode($body));
+    }
+
     public function test_failure_releases_claim_and_success_suppresses_duplicates(): void
     {
         $incoming = (new VacationMessageInspector())->inspectHeaders(self::HEADERS, self::SENDER, self::TARGET, self::CONFIG);

@@ -31,13 +31,13 @@ final class VacationReplyComposer
             'Subject: '.$this->encodeHeader($subject),
             'Precedence: junk',
             'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: 8bit',
+            'Content-Transfer-Encoding: quoted-printable',
             'MIME-Version: 1.0',
             'X-Loop: Postfix Admin Virtual Vacation',
             'Auto-Submitted: auto-replied',
         ];
 
-        return implode("\r\n", $headers)."\r\n\r\n".$this->normalizeBody($body)."\r\n";
+        return implode("\r\n", $headers)."\r\n\r\n".quoted_printable_encode($this->normalizeBody($body))."\r\n";
     }
 
     /** @param array<string, mixed> $vacation @param array<string, mixed> $configuration */

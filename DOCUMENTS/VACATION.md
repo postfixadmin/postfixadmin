@@ -504,7 +504,7 @@ The production path:
   Postfix retry is not suppressed
 - substitutes `$SUBJECT` and configured date placeholders
 - applies the configured friendly name or mailbox account name
-- builds the UTF-8 plain-text reply with the historical loop-prevention headers
+- encodes the UTF-8 reply body as quoted-printable after date substitution so it can travel over 7-bit SMTP
 - delivers through SMTP, TLS/SSL/STARTTLS and authentication, or `sendmail`
 
 Ignored messages and recipients without active Vacation exit successfully.
