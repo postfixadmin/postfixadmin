@@ -1,7 +1,14 @@
 <?php
 
+/**
+ * @param 'admin'|'users' $context
+ */
 function renderPasswordChange(string $context): void
 {
+    if (!in_array($context, ['admin', 'users'])) {
+        throw new \InvalidArgumentException("context must be admin or users");
+    }
+
     $smarty = PFASmarty::getInstance();
 
     $tCode = null;
