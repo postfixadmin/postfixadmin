@@ -79,8 +79,19 @@
                                     <input type="hidden" name="table" value="fetchmail">
                                     <input type="hidden" name="delete" value="{$item.$id_field}">
                                     {CSRF_Token}
+                                    {assign var=destination value=$item.$id_field}
+                                    {if !empty($struct.mailbox.display_in_list) && !empty($item.mailbox)}
+                                        {assign var=destination value=$item.mailbox}
+                                    {/if}
+                                    {assign var=prompt value=$PALANG.{$msg.confirm_delete}|replace:'%s':$destination}
+                                    {if !empty($struct.src_user.display_in_list) && $item.src_user}
+                                        {assign var=prompt value=$prompt|cat:"\n"|cat:$PALANG.pFetchmail_remote_account|cat:": "|cat:$item.src_user}
+                                    {/if}
+                                    {if !empty($struct.src_server.display_in_list) && $item.src_server}
+                                        {assign var=prompt value=$prompt|cat:"\n"|cat:$PALANG.pFetchmail_field_src_server|cat:": "|cat:$item.src_server}
+                                    {/if}
                                     <button class="btn btn-sm btn-outline-danger list-action-icon" title="{$PALANG.del}" aria-label="{$PALANG.del}"
-                                            onclick="return confirm('{$PALANG.{$msg.confirm_delete}|escape:'javascript'|replace:'%s':{$item.$id_field|escape:'javascript'}|escape:'force'}')">
+                                            data-confirm="{$prompt}" onclick="return confirm(this.dataset.confirm)">
                                         <span class="bi bi-trash" aria-hidden="true"></span>
                                     </button>
                                 </form>

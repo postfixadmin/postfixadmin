@@ -165,10 +165,22 @@ final class FetchmailPhpRunnerTest extends TestCase
         self::assertStringContainsString('&lt;fixture&gt;', $html);
         self::assertStringNotContainsString('<fixture>', $html);
 
+        self::assertStringContainsString('name="delete" value="1"', $html);
+        self::assertStringContainsString(
+            'data-confirm="Do you really want to delete the fetchmail job local@example.test?'
+            . "\nRemote account: remote@example.test\nServer: imap.example.test" . '"',
+            $html
+        );
+
+        $fields['src_server']['display_in_list'] = 0;
+        $smarty->assign('struct', $fields);
+        $row['src_user'] = 'a"&b';
         $row['_validation_passed'] = false;
         $row['_validation_label'] = 'Pending validation';
         $smarty->assign('items', [$row]);
         $html = $smarty->fetch('_fetchmail-list.tpl');
+        self::assertStringContainsString('Remote account: a&quot;&amp;b"', $html);
+        self::assertStringNotContainsString('imap.example.test', $html);
         self::assertStringContainsString('Pending validation', $html);
         self::assertStringNotContainsString('action="editactive.php"', $html);
     }
