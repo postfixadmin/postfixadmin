@@ -39,7 +39,7 @@ jobs:
 
 # Needing to 'update' here isn't ideal, but we need to cope with tests that run under different PHP versions :-/
     - name: Install dependencies
-      run: composer update --prefer-dist -n
+      run: composer update --prefer-dist -n --no-blocking
 
     - name: check formatting
       run: composer check-format

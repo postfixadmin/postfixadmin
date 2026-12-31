@@ -162,13 +162,31 @@ class FetchmailHandler extends PFAHandler
             $this->errormsg[$field] = Config::lang('pFetchmail_user_missing');
             return false;
         }
-        return true;
+        return $this->_validate_rc_string($field, $val);
     }
 
     protected function _validate_src_password($field, $val)
     {
         if ($val == '') {
             $this->errormsg[$field] = Config::lang('pFetchmail_password_missing');
+            return false;
+        }
+        return $this->_validate_rc_string($field, $val);
+    }
+
+    protected function _validate_src_folder($field, $val)
+    {
+        return $this->_validate_rc_string($field, $val);
+    }
+
+    /**
+     * ADDITIONS/fetchmail.pl writes these values into a fetchmail rc file, whose
+     * syntax has no escape for quote characters. Reject single quotes and control characters.
+     */
+    private function _validate_rc_string($field, $val)
+    {
+        if (preg_match('/[\'\x00-\x1f\x7f]/', $val)) {
+            $this->errormsg[$field] = 'single quotes and control characters are not allowed';
             return false;
         }
         return true;
