@@ -556,6 +556,14 @@ abstract class PFAHandler
             return $this->store();
         }
 
+        return $this->persist() && $this->finishSave();
+    }
+
+    /**
+     * Validate and write the record without running post-save hooks.
+     */
+    protected function persist(bool $requireInsert = false): bool
+    {
         if ($this->values_valid == false) {
             $this->errormsg[] = "one or more values are invalid!";
             return false;
@@ -595,7 +603,11 @@ abstract class PFAHandler
 
         try {
             if ($this->new) {
-                db_insert($this->db_table, $db_values, array('created', 'modified'), true);
+                $inserted = db_insert($this->db_table, $db_values, array('created', 'modified'), true);
+                if ($requireInsert && $inserted !== 1) {
+                    $this->errormsg[] = Config::lang_f($this->msg['store_error'], $this->label);
+                    return false;
+                }
             } else {
                 db_update($this->db_table, $this->id_field, $this->id, $db_values, array('modified'), true);
             }
@@ -605,6 +617,11 @@ abstract class PFAHandler
             return false;
         }
 
+        return true;
+    }
+
+    protected function finishSave(): bool
+    {
         $result = $this->postSave();
 
         # db_log() even if postSave() failed

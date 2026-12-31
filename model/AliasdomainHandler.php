@@ -12,6 +12,23 @@ class AliasdomainHandler extends PFAHandler
     protected ?string $domain_field = 'alias_domain';
     protected array $searchfields = array('alias_domain', 'target_domain');
 
+    private bool $allowNewSource = false;
+    private ?DomainHandler $newSource = null;
+
+    public function canCreateSource(): bool
+    {
+        return $this->new && $this->is_superadmin && Config::bool('alias_domain')
+            && $this->struct['alias_domain']['type'] === 'enum'
+            && $this->struct['alias_domain']['editable']
+            && $this->struct['alias_domain']['display_in_form'];
+    }
+
+    public function enableNewSource(): bool
+    {
+        $this->allowNewSource = $this->canCreateSource();
+        return $this->allowNewSource;
+    }
+
     protected function initStruct()
     {
         $this->struct = array(
@@ -48,7 +65,7 @@ class AliasdomainHandler extends PFAHandler
             }
         }
 
-        if (count($this->struct['alias_domain']['options']) == 1) { # only one alias_domain available - filter it out from target_domain list
+        if (count($this->struct['alias_domain']['options']) == 1 && !($this->new && $this->is_superadmin)) { # only one alias_domain available - filter it out from target_domain list
             $keys = array_keys($this->struct['alias_domain']['options']);
             unset($this->struct['target_domain']['options'][$keys[0]]);
         }
@@ -56,9 +73,10 @@ class AliasdomainHandler extends PFAHandler
 
     public function init(string $id): bool
     {
+        $this->newSource = null;
         $success = parent::init($id);
         if ($success) {
-            if (count($this->struct['alias_domain']['options']) == 0 && $this->new) {
+            if (count($this->struct['alias_domain']['options']) == 0 && $this->new && !$this->canCreateSource()) {
                 $this->errormsg[] = Config::lang('pCreate_alias_domain_error4');
                 return false;
             }
@@ -106,7 +124,61 @@ class AliasdomainHandler extends PFAHandler
 
     protected function validate_new_id()
     {
-        return true; # alias_domain is enum, so we don't need to check its syntax etc.
+        if (!$this->allowNewSource) {
+            return true;
+        }
+
+        $domain = new DomainHandler(1, $this->admin_username, $this->is_admin);
+        if (!$domain->prepareAliasSource($this->id)) {
+            $this->errormsg['alias_domain'] = $domain->errormsg['domain']
+                ?? Config::lang_f('invalid_value_given', 'alias_domain');
+            $this->errormsg += array_diff_key($domain->errormsg, ['domain' => true]);
+            return false;
+        }
+
+        $this->newSource = $domain;
+        return true;
+    }
+
+    protected function _inp_enum($field, $val)
+    {
+        if ($field === 'alias_domain' && $this->newSource !== null && $val === $this->id) {
+            return true;
+        }
+
+        return parent::_inp_enum($field, $val);
+    }
+
+    public function save(): bool
+    {
+        if ($this->newSource === null) {
+            return parent::save();
+        }
+
+        $db = db_connect();
+        try {
+            $db->beginTransaction();
+            try {
+                if (!$this->newSource->persist(true) || !$this->persist(true)) {
+                    $this->errormsg = array_merge($this->errormsg, $this->newSource->errormsg);
+                    return false;
+                }
+                $db->commit();
+            } finally {
+                if ($db->inTransaction()) {
+                    $db->rollBack();
+                }
+            }
+        } catch (PDOException $e) {
+            error_log('Could not save the new alias domain and its source: ' . $e->getMessage());
+            $this->errormsg[] = Config::lang_f($this->msg['store_error'], $this->label);
+            return false;
+        }
+
+        $this->newSource->finishSave();
+        $this->errormsg = array_merge($this->errormsg, $this->newSource->errormsg);
+
+        return $this->finishSave();
     }
 
 
