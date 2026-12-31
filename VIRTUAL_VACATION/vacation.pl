@@ -19,6 +19,7 @@
 use utf8;
 use DBI;
 use Encode qw(decode);
+use MIME::QuotedPrint qw(encode_qp);
 use MIME::EncWords qw(:all);
 use Email::Valid;
 use strict;
@@ -562,6 +563,18 @@ sub send_vacation_email {
         ## Replace <%Time> marks in the Body string with dates form the table vacation
         $body = replace_string ($email);
 
+        # Encode the final body after all date substitutions.
+        $body = Encode::decode_utf8($body)
+            unless Encode::is_utf8($body);
+
+        $body =~ s/\r\n/\n/g;
+        $body =~ s/\r/\n/g;
+
+        $body = encode_qp(
+            Encode::encode_utf8($body),
+            "\r\n"
+        );
+
         my $from = $email;
         my $to = $orig_from;
 
@@ -608,12 +621,6 @@ sub send_vacation_email {
 
         my $transport = Email::Sender::Transport::SMTP->new($smtp_params);
 
-# QUESTION !!
-#I think the two lines below (which I have commented out in) are no longer necessary, they appear earlier in the script see line 490 and 498
-#
-# -->   $subject = Encode::encode_utf8($subject) if(Encode::is_utf8($subject));
-# -->   $body = Encode::encode_utf8($body) if(Encode::is_utf8($body));
-#
         my $email_from = $from ;
         my $account_name = get_accountname($from);
 
@@ -633,7 +640,9 @@ sub send_vacation_email {
                 From    => $email_from,
                 Subject => encode_mimewords($subject, 'Charset', 'UTF-8'),
                 Precedence => 'junk',
+                'MIME-Version' => '1.0',
                 'Content-Type' => "text/plain; charset=utf-8",
+                'Content-Transfer-Encoding' => 'quoted-printable',
                 'X-Loop' => 'Postfix Admin Virtual Vacation',
                 'Auto-Submitted' => 'auto-replied',
             ],
