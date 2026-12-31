@@ -29,7 +29,7 @@ class ListTemplateEscapingTest extends \PHPUnit\Framework\TestCase
         $this->assertStringNotContainsString('<i>', $html);
         $this->assertStringNotContainsString('<b>', $html);
 
-        // status indicators (stat type) are rendered by _status.tpl, with their values escaped
+        // status indicators (stat type) are rendered by list_status, with their values escaped
         $this->assertStringContainsString('title="&lt;i&gt;tip&lt;/i&gt;"', $html);
         $this->assertStringContainsString('style="background-color:red;&quot;&gt;&lt;i&gt;x&lt;/i&gt;"', $html);
         $this->assertSame(2, substr_count($html, 'class="status-indicator"'));
