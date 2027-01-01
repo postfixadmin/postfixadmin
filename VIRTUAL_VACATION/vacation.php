@@ -1489,12 +1489,13 @@ final class VacationCli
             }
             $dsn .= ";dbname={$name};charset=utf8mb4";
             if (filter_var($configuration['database_use_ssl'] ?? false, FILTER_VALIDATE_BOOL)) {
-                $options[PDO::MYSQL_ATTR_SSL_KEY] = (string)($configuration['database_ssl_key'] ?? '');
-                $options[PDO::MYSQL_ATTR_SSL_CA] = (string)($configuration['database_ssl_ca'] ?? '');
-                $options[PDO::MYSQL_ATTR_SSL_CAPATH] = (string)($configuration['database_ssl_ca_path'] ?? '');
-                $options[PDO::MYSQL_ATTR_SSL_CERT] = (string)($configuration['database_ssl_cert'] ?? '');
-                $options[PDO::MYSQL_ATTR_SSL_CIPHER] = (string)($configuration['database_ssl_cipher'] ?? '');
-                $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = filter_var(
+                $mysqlAttributePrefix = class_exists(\Pdo\Mysql::class) ? \Pdo\Mysql::class . '::ATTR_' : PDO::class . '::MYSQL_ATTR_';
+                $options[constant($mysqlAttributePrefix . 'SSL_KEY')] = (string)($configuration['database_ssl_key'] ?? '');
+                $options[constant($mysqlAttributePrefix . 'SSL_CA')] = (string)($configuration['database_ssl_ca'] ?? '');
+                $options[constant($mysqlAttributePrefix . 'SSL_CAPATH')] = (string)($configuration['database_ssl_ca_path'] ?? '');
+                $options[constant($mysqlAttributePrefix . 'SSL_CERT')] = (string)($configuration['database_ssl_cert'] ?? '');
+                $options[constant($mysqlAttributePrefix . 'SSL_CIPHER')] = (string)($configuration['database_ssl_cipher'] ?? '');
+                $options[constant($mysqlAttributePrefix . 'SSL_VERIFY_SERVER_CERT')] = filter_var(
                     $configuration['database_ssl_verify_server_cert'] ?? true,
                     FILTER_VALIDATE_BOOL,
                 );
