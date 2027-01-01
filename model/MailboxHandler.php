@@ -40,7 +40,8 @@ class MailboxHandler extends PFAHandler
         $sql_join = "";
         $sql_where = " WHERE ";
         $sql_order = " ORDER BY $table_mailbox.username ";
-        $page_size = (int)Config::read('page_size');
+        $configured_page_size = Config::read('page_size');
+        $page_size = is_numeric($configured_page_size) ? (int)$configured_page_size : 0;
         $sql_limit = " LIMIT $page_size OFFSET $offset";
         $sql_params = [];
 
