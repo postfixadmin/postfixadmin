@@ -9,7 +9,7 @@ declare(strict_types=1);
  * It preserves the vacation.pl pipe contract and adds configuration discovery,
  * diagnostics, an interactive SMTP test, and read-only message inspection.
  *
- * See VIRTUAL_VACATION/Contributions.txt for contributor credits.
+ * See DOCUMENTS/VACATION-CREDITS.txt for contributor credits.
  */
 
 namespace PostfixAdmin\VirtualVacation;
@@ -17,11 +17,15 @@ namespace PostfixAdmin\VirtualVacation;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
-use PDOException;
+use PostfixAdmin\Model\Vacation\InvalidVacationConfiguration;
+use PostfixAdmin\Model\Vacation\MessageDataException;
+use PostfixAdmin\Model\Vacation\VacationMessageInspector;
+use PostfixAdmin\Model\Vacation\VacationPipe;
+use PostfixAdmin\Model\Vacation\VacationRepository;
+use PostfixAdmin\Model\Vacation\VacationTransport;
+use PostfixAdmin\Model\Vacation\VacationTransportMap;
 use RuntimeException;
 use Throwable;
-
-require_once dirname(__DIR__) . '/model/VacationReplyIntervals.php';
 
 abstract class VacationCliException extends RuntimeException
 {
@@ -47,14 +51,6 @@ final class ConfigurationException extends VacationCliException
     }
 }
 
-final class MessageDataException extends VacationCliException
-{
-    public function __construct(string $message)
-    {
-        parent::__construct($message, 65);
-    }
-}
-
 final class CheckResult
 {
     public function __construct(
@@ -63,589 +59,6 @@ final class CheckResult
         public readonly string $status,
         public readonly string $detail = '',
     ) {
-    }
-}
-
-final class MessageInspectionResult
-{
-    public function __construct(
-        public readonly bool $eligible,
-        public readonly string $reason,
-        public readonly string $from = '',
-        public readonly string $to = '',
-        public readonly string $cc = '',
-        public readonly string $replyTo = '',
-        public readonly string $subject = '',
-        public readonly string $messageId = '',
-        public readonly string $envelopeSender = '',
-        public readonly string $envelopeRecipient = '',
-    ) {
-    }
-}
-
-final class VacationMessageInspector
-{
-    public const DEFAULT_NO_VACATION_PATTERN = 'info\@example\.org';
-
-    private const DEFAULT_NOREPLY_PATTERN =
-        '^(?:noreply|no-reply|do_not_reply|no_reply|postmaster|mailer-daemon|listserv|majordomo|owner-|request-|bounces-)'
-        . '|(?:-(?:owner|request|bounces)@)';
-
-    /**
-     * @param resource $stream
-     * @param array<string, mixed> $configuration
-     */
-    public function inspectStream(
-        $stream,
-        string $envelopeSender,
-        string $envelopeRecipient,
-        array $configuration,
-    ): MessageInspectionResult {
-        if (!extension_loaded('mailparse')) {
-            throw new ConfigurationException('The mailparse extension is required to inspect a message stream');
-        }
-        return $this->inspectHeaders(
-            $this->parseHeaders($stream),
-            $envelopeSender,
-            $envelopeRecipient,
-            $configuration,
-        );
-    }
-
-    /**
-     * @param array<string, string|list<string>> $headers
-     * @param array<string, mixed> $configuration
-     */
-    public function inspectHeaders(
-        array $headers,
-        string $envelopeSender,
-        string $envelopeRecipient,
-        array $configuration = [],
-    ): MessageInspectionResult {
-        $headers = $this->normalizeHeaders($headers);
-        $rejection = $this->headerRejectionReason($headers);
-        if ($rejection !== null) {
-            return new MessageInspectionResult(false, $rejection);
-        }
-
-        $fromRaw = $this->firstHeader($headers, 'from');
-        $toRaw = $this->firstHeader($headers, 'to');
-        $ccRaw = $this->firstHeader($headers, 'cc');
-        $replyToRaw = $this->firstHeader($headers, 'reply-to');
-        $subject = $this->firstHeader($headers, 'subject');
-        $messageId = $this->firstHeader($headers, 'message-id');
-        $vacationDomain = trim((string)($configuration['vacation_domain'] ?? ''));
-        $delimiter = (string)($configuration['recipient_delimiter'] ?? '');
-        $envelopeSender = $this->normalizeEnvelopeAddress($envelopeSender);
-        $envelopeRecipient = $this->normalizeEnvelopeAddress(
-            $this->restoreVacationRecipient($envelopeRecipient, $vacationDomain, $delimiter)
-        );
-
-        if ($fromRaw === '' || $toRaw === '' || $messageId === ''
-            || $envelopeSender === '' || $envelopeRecipient === ''
-        ) {
-            return new MessageInspectionResult(false, 'a required message or envelope field is missing');
-        }
-
-        $noVacationPattern = trim((string)(
-            $configuration['message_no_vacation_pattern'] ?? self::DEFAULT_NO_VACATION_PATTERN
-        ));
-        if ($noVacationPattern !== '' && $this->matchesPattern($toRaw, $noVacationPattern)) {
-            return new MessageInspectionResult(false, 'the To header matches no_vacation_pattern');
-        }
-
-        $from = $this->extractAddresses($fromRaw);
-        $to = $this->extractAddresses($toRaw);
-        $cc = $this->extractAddresses($ccRaw);
-        $replyTo = $this->extractAddresses($replyToRaw);
-        if ($from === [] || $to === []) {
-            return new MessageInspectionResult(false, 'a required header contains no valid address');
-        }
-        if ($replyToRaw !== '' && $replyTo === []) {
-            return new MessageInspectionResult(false, 'the Reply-To header contains no valid address');
-        }
-
-        $addressesToCheck = array_merge($from, $replyTo, [$envelopeSender, $envelopeRecipient]);
-        foreach ($addressesToCheck as $address) {
-            if ($this->isNoReplyAddress($address, $configuration)) {
-                return new MessageInspectionResult(false, "no-reply address detected: {$address}");
-            }
-        }
-        if ($envelopeSender === $envelopeRecipient) {
-            return new MessageInspectionResult(false, 'envelope sender and recipient are the same');
-        }
-        if (in_array($envelopeSender, array_merge($to, $cc), true)) {
-            return new MessageInspectionResult(false, 'the envelope sender is also a To or Cc recipient');
-        }
-
-        return new MessageInspectionResult(
-            true,
-            'message is eligible for Vacation processing',
-            implode(', ', $from),
-            implode(', ', $to),
-            implode(', ', $cc),
-            implode(', ', $replyTo),
-            $subject,
-            $messageId,
-            $envelopeSender,
-            $envelopeRecipient,
-        );
-    }
-
-    public function restoreVacationRecipient(string $recipient, string $vacationDomain, string $delimiter = ''): string
-    {
-        $recipient = trim($recipient, "<> \t\n\r\0\x0B");
-        $suffix = '@' . strtolower(trim($vacationDomain, '. '));
-        if ($vacationDomain === '' || !str_ends_with(strtolower($recipient), $suffix)) {
-            return $recipient;
-        }
-        $encoded = substr($recipient, 0, -strlen($suffix));
-        $restored = str_replace('#', '@', $encoded);
-        $at = strrpos($restored, '@');
-        if ($at === false) {
-            return $restored;
-        }
-        $local = substr($restored, 0, $at);
-        $domain = substr($restored, $at + 1);
-        if ($delimiter !== '' && ($position = strpos($local, $delimiter)) !== false) {
-            $local = substr($local, 0, $position);
-        }
-        return "{$local}@{$domain}";
-    }
-
-    /** @param resource $stream @return array<string, string|list<string>> */
-    private function parseHeaders($stream): array
-    {
-        $message = call_user_func('mailparse_msg_create');
-        try {
-            $headerData = '';
-            while (!feof($stream)) {
-                $chunk = fread($stream, 8192);
-                if ($chunk === false) {
-                    throw new RuntimeException('Could not read the message stream');
-                }
-                $headerData .= $chunk;
-                $separator = $this->headerSeparator($headerData);
-                if ($separator !== null) {
-                    $headerData = substr($headerData, 0, $separator);
-                    break;
-                }
-            }
-            if ($headerData !== '' && call_user_func('mailparse_msg_parse', $message, $headerData) === false) {
-                throw new MessageDataException('mailparse could not parse the message headers');
-            }
-            $partData = call_user_func('mailparse_msg_get_part_data', $message);
-            if (!isset($partData['headers']) || !is_array($partData['headers'])) {
-                throw new MessageDataException('mailparse did not return message headers');
-            }
-            $headers = [];
-            foreach ($partData['headers'] as $name => $values) {
-                if (!is_string($name)) {
-                    continue;
-                }
-                $values = is_array($values) ? $values : [$values];
-                foreach ($values as $value) {
-                    if (is_scalar($value)) {
-                        $headers[$name][] = (string)$value;
-                    }
-                }
-            }
-            return $headers;
-        } finally {
-            call_user_func('mailparse_msg_free', $message);
-        }
-    }
-
-    private function headerSeparator(string $message): ?int
-    {
-        $positions = [];
-        foreach (["\r\n\r\n", "\n\n", "\r\r"] as $separator) {
-            $position = strpos($message, $separator);
-            if ($position !== false) {
-                $positions[] = $position + strlen($separator);
-            }
-        }
-        return $positions === [] ? null : min($positions);
-    }
-
-    /**
-     * @param array<string, string|list<string>> $headers
-     * @return array<string, list<string>>
-     */
-    private function normalizeHeaders(array $headers): array
-    {
-        $normalized = [];
-        foreach ($headers as $name => $values) {
-            $name = strtolower(trim($name));
-            foreach (is_array($values) ? $values : [$values] as $value) {
-                $value = preg_replace('/\r?\n[ \t]+/', ' ', (string)$value) ?? (string)$value;
-                $value = preg_replace('/[\r\n]+/', ' ', $value) ?? $value;
-                $normalized[$name][] = trim($value);
-            }
-        }
-        return $normalized;
-    }
-
-    /** @param array<string, list<string>> $headers */
-    private function headerRejectionReason(array $headers): ?string
-    {
-        $rules = [
-            ['x-spam-flag', '/^\s*yes\b/i', 'X-Spam-Flag indicates spam'],
-            ['x-spam-status', '/^\s*yes\b/i', 'X-Spam-Status indicates spam'],
-            ['x-facebook-notify', '/.*/s', 'Facebook notification header found'],
-            ['x-amazon-mail-relay-type', '/^\s*notification\b/i', 'Amazon notification header found'],
-            ['precedence', '/^\s*(?:bulk|list|junk)\b/i', 'bulk or list Precedence header found'],
-            ['x-loop', '/^\s*postfix admin virtual vacation\b/i', 'Vacation loop header found'],
-            ['list-id', '/.*/s', 'List-Id header found'],
-            ['list-post', '/.*/s', 'List-Post header found'],
-            ['list-unsubscribe', '/.*/s', 'List-Unsubscribe header found'],
-            ['x-barracuda-spam-status', '/^\s*yes\b/i', 'Barracuda spam status header found'],
-            ['x-dspam-result', '/^\s*(?:spam|bl[ao]cklisted)\b/i', 'DSPAM rejection header found'],
-            ['x-virus-status', '/^\s*infected\b/i', 'virus status header found'],
-            ['x-antivirus-status', '/^\s*infected\b/i', 'antivirus status header found'],
-            ['x-avas-virus-status', '/^\s*infected\b/i', 'AVAS virus status header found'],
-            ['x-avas-spam-status', '/^\s*spam\b/i', 'AVAS spam status header found'],
-            ['x-spamtest-status', '/^\s*spam\b/i', 'SpamTest status header found'],
-            ['x-crm114-status', '/^\s*spam\b/i', 'CRM114 status header found'],
-            ['x-razor-status', '/^\s*spam\b/i', 'Razor status header found'],
-            ['x-pyzor-status', '/^\s*spam\b/i', 'Pyzor status header found'],
-            ['x-osbf-lua-score', '/^[0-9\.\/\-+]+\s+\[[\-S]\]/i', 'OSBF-Lua spam score header found'],
-            ['x-autogenerated', '/^\s*reply\b/i', 'automatic reply header found'],
-            ['x-auto-response-suppress', '/^\s*(?:oof|all)\b/i', 'automatic response suppression header found'],
-        ];
-        foreach ($rules as [$name, $pattern, $reason]) {
-            foreach ($headers[$name] ?? [] as $value) {
-                if (preg_match($pattern, $value)) {
-                    return $reason;
-                }
-            }
-        }
-        foreach ($headers['auto-submitted'] ?? [] as $value) {
-            if (!preg_match('/^\s*no\b/i', $value)) {
-                return 'Auto-Submitted indicates an automatically generated message';
-            }
-        }
-        return null;
-    }
-
-    /** @param array<string, list<string>> $headers */
-    private function firstHeader(array $headers, string $name): string
-    {
-        return $headers[$name][0] ?? '';
-    }
-
-    /** @return list<string> */
-    private function extractAddresses(string $value): array
-    {
-        if ($value === '') {
-            return [];
-        }
-        $addresses = [];
-        if (extension_loaded('mailparse')) {
-            $parsed = call_user_func('mailparse_rfc822_parse_addresses', $value);
-            foreach ($parsed as $entry) {
-                if (is_array($entry) && isset($entry['address'])) {
-                    $addresses[] = (string)$entry['address'];
-                }
-            }
-        } else {
-            preg_match_all(
-                "/[A-Z0-9.!#$%&'*+\\/=\?^_`{|}~-]+@[A-Z0-9.-]+/i",
-                $value,
-                $matches,
-            );
-            $addresses = $matches[0];
-        }
-        $valid = [];
-        foreach ($addresses as $address) {
-            $address = strtolower(trim($address, "<> \t\n\r\0\x0B"));
-            if (filter_var($address, FILTER_VALIDATE_EMAIL) === $address) {
-                $valid[$address] = $address;
-            }
-        }
-        return array_values($valid);
-    }
-
-    private function normalizeEnvelopeAddress(string $address): string
-    {
-        $address = strtolower(trim($address, "<> \t\n\r\0\x0B"));
-        return filter_var($address, FILTER_VALIDATE_EMAIL) === $address ? $address : '';
-    }
-
-    /** @param array<string, mixed> $configuration */
-    private function isNoReplyAddress(string $address, array $configuration): bool
-    {
-        $defaultPattern = (string)($configuration['message_default_noreply_pattern']
-            ?? self::DEFAULT_NOREPLY_PATTERN);
-        if ($defaultPattern !== '' && $this->matchesPattern($address, $defaultPattern)) {
-            return true;
-        }
-        $customEnabled = filter_var(
-            $configuration['message_custom_noreply_pattern'] ?? false,
-            FILTER_VALIDATE_BOOL,
-        );
-        $customPattern = trim((string)($configuration['message_noreply_pattern'] ?? ''));
-        return $customEnabled && $customPattern !== '' && $this->matchesPattern($address, $customPattern);
-    }
-
-    private function matchesPattern(string $value, string $pattern): bool
-    {
-        $result = @preg_match('~' . str_replace('~', '\\~', $pattern) . '~i', $value);
-        if ($result === false) {
-            throw new ConfigurationException("Invalid configured message pattern: {$pattern}");
-        }
-        return $result === 1;
-    }
-}
-
-final class VacationRepository
-{
-    /** @var array<string, string> */
-    private array $tables;
-
-    /** @param array<string, string> $tables */
-    public function __construct(private readonly PDO $database, array $tables, private readonly string $databaseType)
-    {
-        foreach (['vacation', 'vacation_notification', 'alias', 'alias_domain', 'mailbox'] as $key) {
-            $identifier = (string)($tables[$key] ?? $key);
-            if (!preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', $identifier)) {
-                throw new ConfigurationException("Unsafe table identifier: {$identifier}");
-            }
-            $this->tables[$key] = $this->quoteIdentifier($identifier);
-        }
-    }
-
-    /** @return array<string, mixed>|null */
-    public function findActiveVacation(string $email, string $vacationDomain): ?array
-    {
-        return $this->resolveActiveVacation(strtolower($email), strtolower($vacationDomain), 0, []);
-    }
-
-    /** @return array<string, mixed>|null @param array<string, true> $visited */
-    private function resolveActiveVacation(string $email, string $vacationDomain, int $depth, array $visited): ?array
-    {
-        if ($depth >= 20 || isset($visited[$email])) {
-            throw new RuntimeException("Vacation alias resolution loop detected at {$email}");
-        }
-        $visited[$email] = true;
-        $vacation = $this->activeVacation($email);
-        if ($vacation !== null) {
-            return $vacation;
-        }
-
-        $encodedVacation = strtolower(str_replace('@', '#', $email) . '@' . $vacationDomain);
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ?");
-        $statement->execute([$email]);
-        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $targets) {
-            $aliases = array_values(array_filter(array_map('trim', explode(',', strtolower((string)$targets)))));
-            $hasVacationAlias = false;
-            foreach ($aliases as $alias) {
-                if ($alias === $encodedVacation) {
-                    $hasVacationAlias = true;
-                    break;
-                }
-            }
-            if (!$hasVacationAlias) {
-                continue;
-            }
-            foreach ($aliases as $alias) {
-                $vacation = $this->activeVacation($alias);
-                if ($vacation !== null) {
-                    return $vacation;
-                }
-            }
-        }
-
-        if (!str_contains($email, '@')) {
-            return null;
-        }
-        [$user, $domain] = explode('@', $email, 2);
-        $statement = $this->database->prepare(
-            "SELECT target_domain FROM {$this->tables['alias_domain']} WHERE alias_domain = ?"
-        );
-        $statement->execute([$domain]);
-        $targetDomain = $statement->fetchColumn();
-        if (is_string($targetDomain) && $targetDomain !== '') {
-            return $this->resolveActiveVacation(
-                "{$user}@" . strtolower($targetDomain),
-                $vacationDomain,
-                $depth + 1,
-                $visited,
-            );
-        }
-
-        $statement = $this->database->prepare("SELECT goto FROM {$this->tables['alias']} WHERE address = ?");
-        $statement->execute(["@{$domain}"]);
-        $wildcard = $statement->fetchColumn();
-        if (!is_string($wildcard) || $wildcard === '') {
-            return null;
-        }
-        $wildcard = strtolower(trim(explode(',', $wildcard, 2)[0]));
-        if (!str_contains($wildcard, '@')) {
-            return null;
-        }
-        [$wildcardUser, $wildcardDomain] = explode('@', $wildcard, 2);
-        $target = $wildcardUser !== '' ? $wildcard : "{$user}@{$wildcardDomain}";
-        return $this->resolveActiveVacation($target, $vacationDomain, $depth + 1, $visited);
-    }
-
-    /** @return array<string, mixed>|null */
-    private function activeVacation(string $email): ?array
-    {
-        $statement = $this->database->prepare(
-            "SELECT email, subject, body, activefrom, activeuntil, interval_time, active "
-            . "FROM {$this->tables['vacation']} WHERE email = ?"
-        );
-        $statement->execute([$email]);
-        $row = $statement->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($row) || !$this->databaseBoolean($row['active'] ?? false)) {
-            return null;
-        }
-        $now = time();
-        $from = strtotime((string)($row['activefrom'] ?? ''));
-        $until = strtotime((string)($row['activeuntil'] ?? ''));
-        if ($from === false || $until === false || $from > $now || $until < $now) {
-            return null;
-        }
-        return $row;
-    }
-
-    public function claimNotification(array $vacation, string $sender): bool
-    {
-        $email = strtolower((string)$vacation['email']);
-        $sender = strtolower($sender);
-        try {
-            $insert = $this->database->prepare(
-                "INSERT INTO {$this->tables['vacation_notification']} "
-                . '(on_vacation, notified) VALUES (?, ?)'
-            );
-            $insert->execute([$email, $sender]);
-            return true;
-        } catch (PDOException $exception) {
-            if (!in_array((string)$exception->getCode(), ['23000', '23505'], true)) {
-                throw $exception;
-            }
-        }
-
-        $interval = max(0, (int)($vacation['interval_time'] ?? 0));
-        $timestampStatement = $this->database->query('SELECT CURRENT_TIMESTAMP');
-        $databaseTimestamp = $timestampStatement === false ? false : $timestampStatement->fetchColumn();
-        if (!is_string($databaseTimestamp) || $databaseTimestamp === '') {
-            throw new RuntimeException('The database did not return its current timestamp');
-        }
-        $databaseNow = new DateTimeImmutable($databaseTimestamp, new DateTimeZone('UTC'));
-        $conditions = [];
-        $parameters = [];
-        $activeFrom = trim((string)($vacation['activefrom'] ?? ''));
-        if ($activeFrom !== '') {
-            $conditions[] = 'notified_at < ?';
-            $parameters[] = $activeFrom;
-        }
-        if ($interval > 0) {
-            $conditions[] = 'notified_at < ?';
-            $parameters[] = $databaseNow->modify("-{$interval} seconds")->format('Y-m-d H:i:s');
-        }
-        if ($conditions === []) {
-            return false;
-        }
-        array_push($parameters, $email, $sender);
-        $update = $this->database->prepare(
-            "UPDATE {$this->tables['vacation_notification']} SET notified_at = CURRENT_TIMESTAMP "
-            . 'WHERE (' . implode(' OR ', $conditions) . ') AND on_vacation = ? AND notified = ?'
-        );
-        $update->execute($parameters);
-        return $update->rowCount() === 1;
-    }
-
-    public function accountName(string $email): string
-    {
-        $statement = $this->database->prepare("SELECT name FROM {$this->tables['mailbox']} WHERE username = ?");
-        $statement->execute([$email]);
-        $name = $statement->fetchColumn();
-        return is_string($name) ? trim($name) : '';
-    }
-
-    public function forgetNotification(string $vacationAddress, string $sender): void
-    {
-        $statement = $this->database->prepare(
-            "DELETE FROM {$this->tables['vacation_notification']} WHERE on_vacation = ? AND notified = ?"
-        );
-        $statement->execute([strtolower($vacationAddress), strtolower($sender)]);
-    }
-
-    private function databaseBoolean(mixed $value): bool
-    {
-        return in_array(strtolower((string)$value), ['1', 't', 'true', 'y', 'yes'], true);
-    }
-
-    private function quoteIdentifier(string $identifier): string
-    {
-        return $this->databaseType === 'mysql' ? "`{$identifier}`" : '"' . $identifier . '"';
-    }
-}
-
-final class VacationReplyComposer
-{
-    /** @param array<string, mixed> $vacation @param array<string, mixed> $configuration */
-    public function compose(
-        array $vacation,
-        MessageInspectionResult $incoming,
-        array $configuration,
-        string $accountName = '',
-    ): string {
-        $email = strtolower((string)$vacation['email']);
-        $subject = str_replace('$SUBJECT', $this->decodeHeader($incoming->subject), (string)$vacation['subject']);
-        $body = $this->replaceDates((string)$vacation['body'], $vacation, $configuration);
-        $friendly = trim((string)($configuration['reply_friendly_from'] ?? ''));
-        if (!empty($configuration['reply_account_name']) && $accountName !== '') {
-            $friendly = $accountName;
-        }
-        $from = $friendly === '' ? $email : $this->encodeHeader($friendly) . " <{$email}>";
-        $headers = [
-            'To: ' . $incoming->envelopeSender,
-            'From: ' . $from,
-            'Subject: ' . $this->encodeHeader($subject),
-            'Precedence: junk',
-            'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: 8bit',
-            'MIME-Version: 1.0',
-            'X-Loop: Postfix Admin Virtual Vacation',
-            'Auto-Submitted: auto-replied',
-        ];
-        return implode("\r\n", $headers) . "\r\n\r\n" . $this->normalizeBody($body) . "\r\n";
-    }
-
-    /** @param array<string, mixed> $vacation @param array<string, mixed> $configuration */
-    private function replaceDates(string $body, array $vacation, array $configuration): string
-    {
-        $format = (string)($configuration['reply_date_format'] ?? 'Y-m-d');
-        $from = new DateTimeImmutable((string)$vacation['activefrom']);
-        $until = new DateTimeImmutable((string)$vacation['activeuntil']);
-        return str_ireplace(
-            [
-                (string)($configuration['reply_replace_from'] ?? '<%From_Date>'),
-                (string)($configuration['reply_replace_until'] ?? '<%Until_Date>'),
-            ],
-            [$from->format($format), $until->format($format)],
-            $body,
-        );
-    }
-
-    private function decodeHeader(string $value): string
-    {
-        $decoded = mb_decode_mimeheader($value);
-        return $decoded !== '' ? $decoded : $value;
-    }
-
-    private function encodeHeader(string $value): string
-    {
-        $value = str_replace(["\r", "\n"], '', $value);
-        return mb_encode_mimeheader($value, 'UTF-8', 'Q', "\r\n");
-    }
-
-    private function normalizeBody(string $body): string
-    {
-        return str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n", $body));
     }
 }
 
@@ -670,8 +83,13 @@ final class VacationCli
      * @param resource|null $output
      * @param resource|null $errorOutput
      */
-    public function __construct($input = null, $output = null, $errorOutput = null)
-    {
+    public function __construct(
+        $input = null,
+        $output = null,
+        $errorOutput = null,
+        private readonly ?string $projectRoot = null,
+        private readonly ?array $configPaths = null,
+    ) {
         $this->input = $input ?? STDIN;
         $this->output = $output ?? STDOUT;
         $this->errorOutput = $errorOutput ?? STDERR;
@@ -681,8 +99,15 @@ final class VacationCli
     public function run(array $argv): int
     {
         try {
+            if (($argv[1] ?? null) === '--expire') {
+                return $this->expire(array_slice($argv, 2));
+            }
             $arguments = $this->parseArguments($argv);
 
+            if ($arguments['fix'] && (!function_exists('posix_geteuid') || posix_geteuid() !== 0)) {
+                $this->writeError("ERROR: --fix requires root and PHP POSIX. Run sudo php scripts/vacation.php --fix." . PHP_EOL);
+                return 77;
+            }
             if ($arguments['version']) {
                 $this->write(self::VERSION . PHP_EOL);
                 return 0;
@@ -702,7 +127,7 @@ final class VacationCli
             if ($arguments['show_config_path']) {
                 return $this->showConfigPath($arguments);
             }
-            if ($arguments['check']) {
+            if ($arguments['check'] || $arguments['fix']) {
                 return $this->runCheck($arguments, false);
             }
 
@@ -711,10 +136,13 @@ final class VacationCli
             }
 
             $this->writeError(
-                'Use -f sender -- recipient for Vacation transport, or select --init-config, --check, --test, '
+                'Use -f sender -- recipient for Vacation transport, or select --expire, --init-config, --check, --fix, --test, '
                 . '--inspect-message, or --show-config-path.' . PHP_EOL
             );
             return 69;
+        } catch (MessageDataException|InvalidVacationConfiguration $exception) {
+            $this->writeError('ERROR: ' . $exception->getMessage() . PHP_EOL);
+            return $exception instanceof MessageDataException ? 65 : 78;
         } catch (VacationCliException $exception) {
             $this->writeError('ERROR: ' . $exception->getMessage() . PHP_EOL);
             return $exception->exitStatus;
@@ -724,6 +152,35 @@ final class VacationCli
         }
     }
 
+    /** @param list<string> $options */
+    private function expire(array $options): int
+    {
+        if (array_diff($options, ['--dry-run', '--help', '-h'])) {
+            throw new UsageException('Usage: vacation.php --expire [--dry-run]');
+        }
+        if (in_array('--help', $options, true) || in_array('-h', $options, true)) {
+            $this->write("Usage: vacation.php --expire [--dry-run]\n");
+            return 0;
+        }
+        $root = $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots(), true);
+        if (!is_file($root . '/vendor/autoload.php') || !is_file($root . '/public/common.php')) {
+            throw new ConfigurationException('Expiration requires a PostfixAdmin installation with Composer dependencies');
+        }
+        global $min_db_version;
+        if (!defined('POSTFIXADMIN_CLI')) {
+            define('POSTFIXADMIN_CLI', 1);
+        }
+        require_once $root . '/public/common.php';
+        if (!isset($min_db_version)) {
+            throw new ConfigurationException('Missing PostfixAdmin schema version');
+        }
+        check_db_version(true, false);
+        $dryRun = in_array('--dry-run', $options, true);
+        $result = \VacationHandler::expireDue($dryRun);
+        $this->write(sprintf("%s: %d, skipped: %d, failed: %d.\n", $dryRun ? 'Would expire' : 'Expired', $result['expired'], $result['skipped'], $result['failed']));
+        return $result['failed'] ? 1 : 0;
+    }
+
     /**
      * @param list<string> $argv
      * @return array<string, bool|string|null>
@@ -731,6 +188,7 @@ final class VacationCli
     public function parseArguments(array $argv): array
     {
         $arguments = [
+            'fix' => false,
             'check' => false,
             'check_dependencies' => false,
             'init_config' => false,
@@ -741,6 +199,7 @@ final class VacationCli
             'config' => null,
             'import_legacy' => null,
             'postfixadmin_root' => null,
+            'pipe_user' => null,
             'non_interactive' => false,
             'force' => false,
             'envelope_sender' => null,
@@ -748,6 +207,7 @@ final class VacationCli
             'transport_test' => false,
         ];
         $actions = [
+            '--fix' => 'fix',
             '--check' => 'check',
             '--check-dependencies' => 'check_dependencies',
             '--init-config' => 'init_config',
@@ -758,6 +218,7 @@ final class VacationCli
             '--config' => 'config',
             '--import-legacy' => 'import_legacy',
             '--postfixadmin-root' => 'postfixadmin_root',
+            '--pipe-user' => 'pipe_user',
             '-f' => 'envelope_sender',
             '-t' => 'transport_test',
         ];
@@ -823,6 +284,9 @@ final class VacationCli
             $arguments['recipient'] = $argument;
         }
 
+        if ($arguments['pipe_user'] !== null && !$arguments['fix']) {
+            throw new UsageException('--pipe-user requires --fix');
+        }
         if ($selectedActions > 1) {
             throw new UsageException('Select only one action');
         }
@@ -832,7 +296,7 @@ final class VacationCli
     /** @return list<string> */
     public function defaultConfigPaths(): array
     {
-        return [
+        return $this->configPaths ?? [
             '/etc/mail/postfixadmin/vacation.ini',
             '/etc/postfixadmin/vacation.ini',
             getcwd() . DIRECTORY_SEPARATOR . 'vacation.ini',
@@ -860,6 +324,8 @@ final class VacationCli
             $candidates[] = $explicit;
         } elseif (is_string($environment) && $environment !== '') {
             $candidates[] = $environment;
+        } elseif ($this->projectRoot !== null) {
+            $candidates[] = $this->projectRoot;
         } else {
             foreach ([getcwd(), __DIR__] as $base) {
                 if ($base === false) {
@@ -940,15 +406,10 @@ final class VacationCli
         }
 
         $previous = $GLOBALS['CONF'] ?? null;
-        $hadPrevious = array_key_exists('CONF', $GLOBALS);
         try {
             $configuration = $this->includePostfixAdminConfig($configFile);
         } finally {
-            if ($hadPrevious) {
-                $GLOBALS['CONF'] = $previous;
-            } else {
-                unset($GLOBALS['CONF']);
-            }
+            $GLOBALS['CONF'] = $previous;
         }
         if (!is_array($configuration)) {
             throw new ConfigurationException('PostfixAdmin configuration did not produce $CONF');
@@ -974,20 +435,58 @@ final class VacationCli
         return $CONF;
     }
 
-    /** @return array{values: array<string, mixed>, warnings: list<string>} */
-    public function loadVacationConfig(string $path): array
+    private function loadMessageServices(string $root, bool $delivery): void
     {
-        $parsed = parse_ini_file($path, true, INI_SCANNER_RAW);
+        $services = ['InvalidVacationConfiguration', 'MessageDataException', 'MessageInspectionResult', 'VacationMessageInspector'];
+        if ($delivery) {
+            array_push($services, 'VacationRepository', 'VacationReplyComposer', 'VacationTransport');
+        }
+        foreach ($services as $service) {
+            $this->loadSupportClass($service, $root);
+        }
+    }
+
+    private function loadSupportClass(string $name, ?string $root): void
+    {
+        $class = 'PostfixAdmin\\Model\\Vacation\\' . $name;
+        if (class_exists($class, false)) {
+            return;
+        }
+        $directories = [$this->projectRoot, $root];
+        if (basename(__DIR__) === 'scripts') {
+            $directories[] = dirname(__DIR__);
+        }
+        $directories = array_filter($directories);
+        $relative = 'model/Vacation/' . $name . '.php';
+        foreach (array_unique($directories) as $directory) {
+            $file = $directory . '/' . $relative;
+            if (is_file($file) && is_readable($file)) {
+                require_once $file;
+                if (class_exists($class, false)) {
+                    return;
+                }
+            }
+        }
+        throw new ConfigurationException(
+            "Cannot load {$relative}. Set [postfixadmin] root in vacation.ini "
+            . 'or use --postfixadmin-root with the full PostfixAdmin installation.'
+        );
+    }
+
+    /** @return array{values: array<string, mixed>, warnings: list<string>, obsoleteIntervals: bool} */
+    public function loadVacationConfig(?string $path): array
+    {
+        if ($path === null) {
+            return ['values' => [], 'warnings' => [], 'obsoleteIntervals' => false];
+        }
+        $parsed = @parse_ini_file($path, true, INI_SCANNER_RAW);
         if ($parsed === false) {
             throw new ConfigurationException("Invalid INI configuration: {$path}");
         }
         $warnings = [];
-        $replyChoices = \VacationReplyIntervals::fromIni($parsed);
-        $values = [
-            'message_no_vacation_pattern' => VacationMessageInspector::DEFAULT_NO_VACATION_PATTERN,
-        ];
-        if ($replyChoices !== null) {
-            $values['vacation_choice_of_reply'] = $replyChoices;
+        $values = [];
+        if (class_exists(VacationMessageInspector::class)) {
+            $values['message_no_vacation_pattern'] = VacationMessageInspector::DEFAULT_NO_VACATION_PATTERN;
         }
         if (isset($parsed['postfixadmin']) && is_array($parsed['postfixadmin'])) {
             $values['postfixadmin_root'] = trim((string)($parsed['postfixadmin']['root'] ?? ''));
@@ -1092,7 +591,11 @@ final class VacationCli
             $values['log_file'] = '';
             $values['log_file_enabled'] = false;
         }
-        return ['values' => $values, 'warnings' => $warnings];
+        return [
+            'values' => $values,
+            'warnings' => $warnings,
+            'obsoleteIntervals' => is_array($parsed['reply_intervals'] ?? null),
+        ];
     }
 
     /** @return array{values: array<string, bool|int|string>, warnings: list<string>} */
@@ -1224,18 +727,6 @@ final class VacationCli
                 $lines[] = 'account_name = true';
             }
         }
-        array_push(
-            $lines,
-            '',
-            '; Optional web reply choices. Uncomment the section and desired entries.',
-            '; Without this section, config.local.php overrides config.inc.php as usual.',
-            '; Configure vacation_config in PostfixAdmin to point to this file.',
-            '; [reply_intervals]',
-            '; once = 0',
-            '; every = 1',
-            '; day = 86400',
-            '; week = 604800',
-        );
         $logSyslog = filter_var($loggingOptions['syslog'] ?? true, FILTER_VALIDATE_BOOL);
         $logFileEnabled = filter_var($loggingOptions['file_enabled'] ?? false, FILTER_VALIDATE_BOOL);
         array_push($lines, '', '[logging]');
@@ -1629,48 +1120,82 @@ final class VacationCli
             : new CheckResult('Logging', 'File', 'FAILED', $path !== '' ? $path : 'logging.file is empty');
     }
 
+    private function repairIni(string $path, bool $intervals, ?string $domain): void
+    {
+        // Keep the inode so that ownership, permissions and ACLs survive the upgrade.
+        $file = @fopen($path, 'r+b');
+        if (!$file) {
+            throw new ConfigurationException("Cannot update {$path}");
+        }
+        try {
+            if (!flock($file, LOCK_EX)) {
+                throw new ConfigurationException("Cannot lock {$path}");
+            }
+            $original = stream_get_contents($file);
+            $expected = $original === false ? false : @parse_ini_string($original, true, INI_SCANNER_RAW);
+            if ($expected === false) {
+                throw new ConfigurationException('Configuration changed. Run --check again.');
+            }
+            $updated = $original;
+            if ($intervals) {
+                unset($expected['reply_intervals']);
+                $updated = preg_replace('/^\h*\[reply_intervals\][^\n]*(?:\n(?!\h*\[)[^\n]*)*\n?/m', '', $updated);
+            }
+            if ($domain !== null && $updated !== null) {
+                $expected['vacation']['domain'] = $domain;
+                $updated = preg_replace_callback('/^\h*\[vacation\][^\n]*(?:\n(?!\h*\[)[^\n]*)*/m',
+                    fn ($match) => preg_replace('/^\h*domain\h*=[^\r\n]*/m', 'domain = "'.$domain.'"', $match[0]) ?? throw new ConfigurationException('Cannot update Vacation domain'),
+                    $updated);
+            }
+            if ($updated === null || @parse_ini_string($updated, true, INI_SCANNER_RAW) !== $expected) {
+                throw new ConfigurationException('Cannot safely update vacation.ini. Review it manually.');
+            }
+            $replace = function (string $contents) use ($file, $path): void {
+                $error = "Cannot save {$path}";
+                if (!rewind($file)) {
+                    throw new ConfigurationException($error);
+                }
+                $this->writeAll($file, $contents, $error);
+                if (!fflush($file) || !ftruncate($file, strlen($contents))) {
+                    throw new ConfigurationException($error);
+                }
+            };
+            try {
+                $replace($updated);
+            } catch (Throwable $exception) {
+                $replace($original);
+                throw $exception;
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
     /** @param array<string, bool|string|null> $arguments */
     private function runCheck(array $arguments, bool $dependenciesOnly): int
     {
         $results = [];
-        $vacationPath = $this->findVacationConfig($this->nullableString($arguments['config']));
-        $configuration = [];
-        if ($vacationPath !== null) {
-            $loaded = $this->loadVacationConfig($vacationPath);
-            $configuration = $loaded['values'];
-            $results[] = new CheckResult('Configuration', 'Vacation config', 'OK', $vacationPath);
-            foreach ($loaded['warnings'] as $warning) {
-                $results[] = new CheckResult('Configuration', 'Parse warning', 'WARNING', $warning);
-            }
+        $settings = $this->resolveSettings($arguments, diagnostics: true);
+        $configuration = $settings['values'];
+        $root = $settings['root'];
+        $postfixAdmin = $settings['pfa'];
+        $path = $settings['path'];
+        if ($path !== null) {
+            $results[] = new CheckResult('Configuration', 'Vacation config', 'OK', $path);
         } elseif (!$dependenciesOnly) {
-            $results[] = new CheckResult('Configuration', 'Vacation config', 'MISSING', 'use --config or run --init-config');
+            $results[] = new CheckResult('Configuration', 'Vacation config', 'OK', 'Using PostfixAdmin defaults without vacation.ini');
         }
-
-        $rootArgument = $this->nullableString($arguments['postfixadmin_root'])
-            ?? ($configuration['postfixadmin_root'] ?? null);
-        $roots = $this->discoverPostfixAdminRoots(is_string($rootArgument) ? $rootArgument : null);
-        if ($roots !== []) {
-            try {
-                $root = $this->choosePostfixAdminRoot($roots, true);
-                $postfixAdmin = $this->loadPostfixAdminConfig($root);
-                $results[] = new CheckResult('Configuration', 'PostfixAdmin config', 'OK', "{$root}/config.local.php");
-                $configuration = array_replace($postfixAdmin, $configuration);
-            } catch (Throwable $exception) {
-                $results[] = new CheckResult('Configuration', 'PostfixAdmin config', 'FAILED', $exception->getMessage());
-            }
-        } elseif ($rootArgument !== null) {
-            $results[] = new CheckResult('Configuration', 'PostfixAdmin config', 'MISSING', (string)$rootArgument);
-        } else {
-            $results[] = new CheckResult(
-                'Configuration',
-                'PostfixAdmin config',
-                'MISSING',
-                'no installation found; use --postfixadmin-root /path/to/postfixadmin',
-            );
+        foreach ($settings['warnings'] as $warning) {
+            $results[] = new CheckResult('Configuration', 'Parse warning', 'WARNING', $warning);
         }
+        $results[] = $postfixAdmin !== null
+            ? new CheckResult('Configuration', 'PostfixAdmin config', 'OK', "{$root}/config.local.php")
+            : new CheckResult('Configuration', 'PostfixAdmin config', 'FAILED', $settings['error']);
 
         if (!$dependenciesOnly) {
-            $vacationDomain = trim((string)($configuration['vacation_domain'] ?? ''));
+            $configuredDomain = trim((string)($configuration['vacation_domain'] ?? ''));
+            $vacationDomain = trim((string)($postfixAdmin['vacation_domain'] ?? $configuredDomain));
+            $domainChanged = $configuredDomain !== $vacationDomain;
             $results[] = $vacationDomain !== ''
                 ? new CheckResult('Configuration', 'Vacation domain', 'OK', $vacationDomain)
                 : new CheckResult(
@@ -1682,10 +1207,101 @@ final class VacationCli
         }
 
         $this->checkDependencies($configuration, $results);
-        if (!$dependenciesOnly && $vacationPath !== null) {
+        if (!$dependenciesOnly && ($postfixAdmin !== null || $settings['path'] !== null)) {
             $this->checkDatabase($configuration, $this->databaseDependenciesAvailable($configuration), $results);
             $this->checkSmtp($configuration, $results);
             $this->checkLogging($configuration, $results);
+        }
+
+        $migration = null;
+        if (!$dependenciesOnly && $postfixAdmin !== null) {
+            try {
+                $this->loadSupportClass('PostfixCommand', $root);
+                $this->loadSupportClass('VacationPipe', $root);
+                $pipe = new VacationPipe(approveAccess: function (string $user, string $permissions, string $path) use ($arguments): bool {
+                    $this->write("Proposed ACL: setfacl -m u:{$user}:{$permissions} {$path}" . PHP_EOL);
+                    return $this->confirm('Grant the pipe account this access?', (bool)$arguments['non_interactive']);
+                });
+                $migration = $pipe->migration($settings['path'], $root);
+                if ($migration !== null) {
+                    $results[] = new CheckResult('Postfix', 'Legacy path', 'WARNING', $migration['source'] . ' -> ' . $migration['target']);
+                    if ($arguments['fix'] && !$this->confirmMigration($migration, $arguments['non_interactive'])) {
+                        $this->write("Migration declined. Running read-only checks." . PHP_EOL);
+                        $arguments['fix'] = false;
+                    }
+                }
+            } catch (Throwable $exception) {
+                $arguments['fix'] = false;
+                $results[] = new CheckResult('Postfix', 'Migration preflight', 'FAILED', $exception->getMessage());
+            }
+        }
+
+        if (!$dependenciesOnly && $path !== null && $settings['obsoleteIntervals']) {
+            if ($arguments['fix'] && $postfixAdmin !== null) {
+                try {
+                    $this->repairIni($path, true, null);
+                    $results[] = new CheckResult('Configuration', 'Reply intervals', 'OK', "Removed obsolete [reply_intervals] from {$path}");
+                } catch (Throwable $exception) {
+                    $arguments['fix'] = false;
+                    $results[] = new CheckResult('Configuration', 'Reply intervals', 'FAILED', $exception->getMessage());
+                }
+            } else {
+                $results[] = new CheckResult('Configuration', 'Reply intervals', 'FAILED', "Obsolete [reply_intervals] in {$path}. Run --fix to remove it.");
+            }
+        }
+
+        $mapVerified = false;
+        if (!$dependenciesOnly && $postfixAdmin !== null && $vacationDomain !== ''
+            && $this->normalizeDatabaseType($configuration['database_type'] ?? 'mysql') !== 'mysql'
+        ) {
+            $results[] = new CheckResult('Postfix', 'Transport map', 'NOT TESTED', 'Verify non-MySQL routing manually. No map or service changes made.');
+        } elseif (!$dependenciesOnly && $postfixAdmin !== null && $vacationDomain !== '') {
+            try {
+                if ($domainChanged && !$arguments['fix']) {
+                    throw new ConfigurationException('Vacation domain differs in vacation.ini. Run --fix to synchronize with PostfixAdmin.');
+                }
+                $this->loadSupportClass('PostfixCommand', $root);
+                $this->loadSupportClass('VacationTransportMap', $root);
+                $map = new VacationTransportMap();
+                $details = $map->check(
+                    $vacationDomain,
+                    $arguments['fix'],
+                    fn () => $this->connectDatabase($configuration),
+                    $postfixAdmin['resolved_tables']['alias_domain'] ?? 'alias_domain',
+                    $postfixAdmin['resolved_tables']['alias'] ?? 'alias',
+                );
+                if ($domainChanged && $path !== null) {
+                    $this->repairIni($path, false, $vacationDomain);
+                    $details .= ". Updated vacation.ini domain to {$vacationDomain}";
+                }
+                $mapVerified = true;
+                $results[] = new CheckResult('Postfix', 'Transport map', 'OK', $details);
+            } catch (Throwable $exception) {
+                $results[] = new CheckResult('Postfix', 'Transport map', 'FAILED', $exception->getMessage());
+            }
+        }
+
+        if (isset($pipe)) {
+            try {
+                $fix = $arguments['fix'] && $mapVerified;
+                $service = $fix && $migration !== null
+                    ? $pipe->migrate($migration, $settings['path'], $root)
+                    : $pipe->service($settings['path'], $root, $fix, $this->nullableString($arguments['pipe_user']));
+                $results[] = new CheckResult('Postfix', 'Vacation pipe', $service['warning'] ? 'WARNING' : 'OK',
+                    trim($service['detail'] . ' ' . $service['warning']));
+            } catch (Throwable $exception) {
+                $results[] = new CheckResult('Postfix', 'Vacation pipe', 'FAILED', $exception->getMessage());
+            }
+            // Postfix only recognizes per-transport settings once the service exists.
+            if (!isset($service)) {
+                $results[] = new CheckResult('Postfix', 'Recipient limit', 'NOT TESTED', 'verify the Vacation pipe first');
+            } else {
+                try {
+                    $results[] = new CheckResult('Postfix', 'Recipient limit', 'OK', $pipe->recipientLimit($fix));
+                } catch (Throwable $exception) {
+                    $results[] = new CheckResult('Postfix', 'Recipient limit', 'FAILED', $exception->getMessage());
+                }
+            }
         }
 
         $this->write('PostfixAdmin Virtual Vacation - system check' . PHP_EOL . PHP_EOL);
@@ -1701,18 +1317,33 @@ final class VacationCli
         return $failed ? 1 : 0;
     }
 
+    private function confirmMigration(array $plan, bool $nonInteractive): bool
+    {
+        $this->write("Current master.cf: {$plan['entry']}" . PHP_EOL);
+        $this->write("Proposed master.cf: {$plan['candidate']}" . PHP_EOL);
+        if ($plan['fingerprint'] !== null) {
+            $this->write("Delete {$plan['source']} after verifying master.cf. No backup or link will be created. Reload Postfix immediately after migration." . PHP_EOL);
+        }
+        if (str_ends_with($plan['source'], '.pl')) {
+            $this->write('The Perl script and settings will remain unchanged. Verify PHP settings before switching.' . PHP_EOL);
+        }
+        return $this->confirm('Apply transport repairs and migrate this service?', $nonInteractive);
+    }
+
+    private function confirm(string $question, bool $nonInteractive): bool
+    {
+        if ($nonInteractive) {
+            return false;
+        }
+        $this->write($question . ' [y/N] ');
+        $answer = fgets($this->input);
+        return $answer !== false && in_array(strtolower(trim($answer)), ['yes', 'y', 'si', 'sí', 's'], true);
+    }
+
     /** @param array<string, bool|string|null> $arguments */
     private function runTest(array $arguments): int
     {
-        $path = $this->findVacationConfig($this->nullableString($arguments['config']));
-        if ($path === null) {
-            throw new ConfigurationException('No vacation.ini found; run --init-config first or use --config');
-        }
-        $loaded = $this->loadVacationConfig($path);
-        foreach ($loaded['warnings'] as $warning) {
-            $this->writeError("WARNING: {$warning}" . PHP_EOL);
-        }
-        $configuration = $loaded['values'];
+        $configuration = $this->resolveSettings($arguments, smtpOnly: true)['values'];
         $server = (string)($configuration['smtp_server'] ?? 'localhost');
         if ($server === '') {
             throw new ConfigurationException(
@@ -1760,10 +1391,6 @@ final class VacationCli
             throw new UsageException('Vacation transport requires -f sender -- recipient');
         }
         $configuration = $this->runtimeConfiguration($arguments);
-        $claimedRepository = null;
-        $claimedVacation = '';
-        $claimedSender = '';
-        $processingCompleted = false;
         try {
             $inspection = (new VacationMessageInspector())->inspectStream(
                 $this->input,
@@ -1771,91 +1398,37 @@ final class VacationCli
                 $envelopeRecipient,
                 $configuration,
             );
-            if (!$inspection->eligible) {
-                $this->log($configuration, 'debug', 'Message ignored: ' . $inspection->reason);
-                return 0;
-            }
-
-            $database = $this->connectDatabase($configuration);
-            $tables = is_array($configuration['resolved_tables'] ?? null)
-                ? $configuration['resolved_tables']
-                : array_combine(self::TABLE_KEYS, self::TABLE_KEYS);
-            $repository = new VacationRepository(
-                $database,
-                $tables,
+            $testMode = in_array(strtolower((string)($arguments['transport_test'] ?? '')), ['1', 'true', 'yes'], true);
+            $transport = new VacationTransport(fn () => new VacationRepository(
+                $this->connectDatabase($configuration),
+                $configuration['resolved_tables'] ?? [],
                 $this->normalizeDatabaseType($configuration['database_type'] ?? ''),
-            );
-            $vacation = $repository->findActiveVacation(
-                $inspection->envelopeRecipient,
-                (string)($configuration['vacation_domain'] ?? ''),
-            );
-            if ($vacation === null) {
-                $this->log(
-                    $configuration,
-                    'debug',
-                    "No active Vacation record for {$inspection->envelopeRecipient}",
-                );
-                return 0;
-            }
-            $vacationAddress = strtolower((string)$vacation['email']);
-            if (!$repository->claimNotification($vacation, $inspection->envelopeSender)) {
-                $this->log(
-                    $configuration,
-                    'debug',
-                    "Notification interval has not elapsed for {$vacationAddress} and {$inspection->envelopeSender}",
-                );
-                return 0;
-            }
-            $claimedRepository = $repository;
-            $claimedVacation = $vacationAddress;
-            $claimedSender = $inspection->envelopeSender;
-
-            $message = (new VacationReplyComposer())->compose(
-                $vacation,
+            ));
+            $transport->process(
                 $inspection,
                 $configuration,
-                $repository->accountName($vacationAddress),
-            );
-            $testMode = in_array(
-                strtolower((string)($arguments['transport_test'] ?? '')),
-                ['1', 'true', 'yes'],
-                true,
-            );
-            if ($testMode) {
-                $this->write($message);
-                $this->log($configuration, 'info', 'Transport test generated a Vacation reply without delivery');
-                return 0;
-            }
-
-            $sendmail = trim((string)($configuration['sendmail_path'] ?? ''));
-            if ($sendmail !== '') {
-                $this->deliverWithSendmail(
-                    $sendmail,
-                    $vacationAddress,
-                    $inspection->envelopeSender,
-                    $message,
-                );
-            } else {
-                $deliveryConfiguration = $this->resolveDeliveryConfiguration($configuration, $vacationAddress);
-                $this->deliverWithSmtp(
-                    $deliveryConfiguration,
-                    $vacationAddress,
-                    $inspection->envelopeSender,
-                    $message,
-                );
-            }
-            $processingCompleted = true;
-            $this->log(
-                $configuration,
-                'info',
-                "Vacation response sent from {$vacationAddress} to {$inspection->envelopeSender}",
+                function (string $from, string $to, string $message) use ($configuration, $testMode): void {
+                    if ($testMode) {
+                        $this->write($message);
+                        return;
+                    }
+                    $sendmail = trim((string)($configuration['sendmail_path'] ?? ''));
+                    if ($sendmail !== '') {
+                        $this->deliverWithSendmail($sendmail, $from, $to, $message);
+                    } else {
+                        $this->deliverWithSmtp($this->resolveDeliveryConfiguration($configuration, $from), $from, $to, $message);
+                    }
+                },
+                function (string $level, string $message) use ($configuration, $testMode): void {
+                    if ($testMode && $level === 'info') {
+                        $message = 'Transport test generated a Vacation reply without delivery';
+                    }
+                    $this->log($configuration, $level, $message);
+                },
             );
             return 0;
         } catch (Throwable $exception) {
             try {
-                if (!$processingCompleted && $claimedRepository instanceof VacationRepository) {
-                    $claimedRepository->forgetNotification($claimedVacation, $claimedSender);
-                }
                 $this->log($configuration, 'error', $exception->getMessage());
             } catch (Throwable) {
                 // Preserve the original transport failure for Postfix.
@@ -1864,26 +1437,74 @@ final class VacationCli
         }
     }
 
-    /** @param array<string, bool|string|null> $arguments @return array<string, mixed> */
-    private function runtimeConfiguration(array $arguments): array
+    /**
+     * Resolve the optional transport overrides once, before loading message services.
+     * An explicitly selected file must never silently fall back to default credentials.
+     *
+     * @return array{path:?string,root:?string,pfa:?array,values:array,warnings:array,error:string,obsoleteIntervals:bool}
+     */
+    private function resolveSettings(array $arguments, bool $diagnostics = false, bool $smtpOnly = false): array
     {
-        $path = $this->findVacationConfig($this->nullableString($arguments['config']));
-        if ($path === null) {
-            throw new ConfigurationException('No vacation.ini found; run --init-config first or use --config');
+        $explicit = $this->nullableString($arguments['config']);
+        $path = $this->findVacationConfig($explicit);
+        if ($explicit !== null && $path === null) {
+            throw new ConfigurationException("Vacation configuration not found: {$explicit}");
         }
+        $override = $this->nullableString($arguments['postfixadmin_root']);
         $loaded = $this->loadVacationConfig($path);
-        $configuration = $loaded['values'];
-        foreach ($loaded['warnings'] as $warning) {
-            $this->writeError("WARNING: {$warning}" . PHP_EOL);
+        $root = null;
+        $pfa = null;
+        $error = '';
+        // An existing INI is sufficient for standalone SMTP tests.
+        if (!$smtpOnly || $path === null) {
+            try {
+                $requested = $override ?? ($loaded['values']['postfixadmin_root'] ?? null);
+                $root = $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots($requested), true);
+                $pfa = $this->loadPostfixAdminConfig($root);
+            } catch (Throwable $exception) {
+                if (!$diagnostics) {
+                    throw $exception;
+                }
+                $error = $exception->getMessage();
+            }
+            if ($path === null && $pfa !== null) {
+                $configured = trim((string)($pfa['vacation_config'] ?? ''));
+                if ($configured !== '' && ($path = $this->findVacationConfig($configured)) !== null) {
+                    $loaded = $this->loadVacationConfig($path);
+                    $target = $this->nullableString($loaded['values']['postfixadmin_root'] ?? null);
+                    if ($override === null && $target !== null
+                        && $this->choosePostfixAdminRoot($this->discoverPostfixAdminRoots($target), true) !== $root
+                    ) {
+                        throw new ConfigurationException('vacation_config points to a different PostfixAdmin installation');
+                    }
+                }
+            }
         }
-        $rootArgument = $this->nullableString($arguments['postfixadmin_root'])
-            ?? ($configuration['postfixadmin_root'] ?? null);
-        $roots = $this->discoverPostfixAdminRoots(is_string($rootArgument) ? $rootArgument : null);
-        if ($roots === []) {
-            throw new ConfigurationException('No PostfixAdmin installation found; use --postfixadmin-root');
+        $warnings = $loaded['warnings'];
+        if (!$diagnostics) {
+            foreach ($warnings as $warning) {
+                $this->writeError("WARNING: {$warning}" . PHP_EOL);
+            }
         }
-        $postfixAdmin = $this->loadPostfixAdminConfig($this->choosePostfixAdminRoot($roots, true));
-        $configuration = array_replace($postfixAdmin, $configuration);
+        // Administrative SMTP credentials are not the pipe account's credentials.
+        $values = $pfa ?? [];
+        unset($values['smtp_username'], $values['smtp_password'], $values['admin_smtp_password']);
+        if ($path === null) {
+            $values['smtp_server'] = 'localhost';
+            $values['smtp_server_port'] = 25;
+            $values['smtp_helo'] = $this->detectedFqdn() ?? 'localhost.localdomain';
+        }
+        $values = array_replace($values, $loaded['values']);
+        $obsoleteIntervals = $loaded['obsoleteIntervals'];
+        return compact('obsoleteIntervals', 'path', 'root', 'pfa', 'values', 'warnings', 'error');
+    }
+
+    /** @param array<string, bool|string|null> $arguments @return array<string, mixed> */
+    private function runtimeConfiguration(array $arguments, bool $delivery = true): array
+    {
+        $settings = $this->resolveSettings($arguments);
+        $this->loadMessageServices($settings['root'], $delivery);
+        $configuration = $settings['values'];
         if (trim((string)($configuration['vacation_domain'] ?? '')) === '') {
             throw new ConfigurationException('vacation_domain is required for Vacation transport');
         }
@@ -2009,23 +1630,7 @@ final class VacationCli
             throw new UsageException('--inspect-message requires -f sender -- recipient');
         }
 
-        $configuration = [];
-        $configPath = $this->findVacationConfig($this->nullableString($arguments['config']));
-        if ($configPath !== null) {
-            $loaded = $this->loadVacationConfig($configPath);
-            $configuration = $loaded['values'];
-            foreach ($loaded['warnings'] as $warning) {
-                $this->writeError("WARNING: {$warning}" . PHP_EOL);
-            }
-        }
-        $rootArgument = $this->nullableString($arguments['postfixadmin_root'])
-            ?? ($configuration['postfixadmin_root'] ?? null);
-        $roots = $this->discoverPostfixAdminRoots(is_string($rootArgument) ? $rootArgument : null);
-        if ($roots === []) {
-            throw new ConfigurationException('No PostfixAdmin installation found; use --postfixadmin-root');
-        }
-        $postfixAdmin = $this->loadPostfixAdminConfig($this->choosePostfixAdminRoot($roots, true));
-        $configuration = array_replace($postfixAdmin, $configuration);
+        $configuration = $this->runtimeConfiguration($arguments, false);
 
         $messagePath = $this->nullableString($arguments['inspect_message']);
         if ($messagePath === null) {
@@ -2068,12 +1673,8 @@ final class VacationCli
     /** @param array<string, bool|string|null> $arguments */
     private function showConfigPath(array $arguments): int
     {
-        $path = $this->findVacationConfig($this->nullableString($arguments['config']));
-        if ($path === null) {
-            $this->writeError('No vacation.ini found' . PHP_EOL);
-            return 1;
-        }
-        $this->write($path . PHP_EOL);
+        $path = $this->resolveSettings($arguments, smtpOnly: true)['path'];
+        $this->write(($path ?? 'Using PostfixAdmin defaults without vacation.ini.') . PHP_EOL);
         return 0;
     }
 
@@ -2517,5 +2118,10 @@ final class VacationCli
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
-    exit((new VacationCli())->run($argv));
+    if (PHP_SAPI !== 'cli') {
+        exit(1);
+    }
+    $root = dirname(__DIR__);
+    $project = basename(__DIR__) === 'scripts' && is_file($root.'/config.inc.php') ? $root : null;
+    exit((new VacationCli(projectRoot: $project))->run($argv));
 }

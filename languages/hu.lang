@@ -243,6 +243,9 @@ $PALANG['reply_once'] = 'Reply once'; # XXX
 $PALANG['reply_every_mail'] = 'Reply on every mail'; # XXX
 $PALANG['reply_once_per_day'] = 'Reply once a day'; # XXX
 $PALANG['reply_once_per_week'] = 'Reply once per week'; # XXX
+$PALANG['reply_custom'] = 'Egyéni'; # XXX
+$PALANG['reply_hours'] = 'Óra'; # XXX
+$PALANG['reply_days'] = 'Nap'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Az utolsó %s esemény megtekintése: ';
 $PALANG['pViewlog_welcome_all'] = 'View the last %s actions '; # XXX

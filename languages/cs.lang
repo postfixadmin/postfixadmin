@@ -249,6 +249,9 @@ $PALANG['reply_once'] = 'Odpovědět jednou';
 $PALANG['reply_every_mail'] = 'Odpovědět na každý mail';
 $PALANG['reply_once_per_day'] = 'Odpovědět jednou za den';
 $PALANG['reply_once_per_week'] = 'Odpovědět jednou za týden';
+$PALANG['reply_custom'] = 'Vlastní'; # XXX
+$PALANG['reply_hours'] = 'Hodiny'; # XXX
+$PALANG['reply_days'] = 'Dny'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Prohlížet %s posledních akcí pro ';
 $PALANG['pViewlog_welcome_all'] = 'Prohlížet %s posledních akcí ';

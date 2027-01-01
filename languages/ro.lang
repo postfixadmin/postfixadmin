@@ -243,6 +243,9 @@ $PALANG['reply_once'] = 'Raspunde odata';
 $PALANG['reply_every_mail'] = 'Raspunde la fiecare mail';
 $PALANG['reply_once_per_day'] = 'Raspunde odata pe zi';
 $PALANG['reply_once_per_week'] = 'Raspunde odata pe saptamana';
+$PALANG['reply_custom'] = 'Personalizat'; # XXX
+$PALANG['reply_hours'] = 'Ore'; # XXX
+$PALANG['reply_days'] = 'Zile'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Vizualizati ultimele %s operatii pentru ';
 $PALANG['pViewlog_welcome_all'] = 'View the last %s actions '; # XXX

@@ -299,6 +299,9 @@ $PALANG['reply_once'] = 'Reply once';
 $PALANG['reply_every_mail'] = 'Reply on every mail';
 $PALANG['reply_once_per_day'] = 'Reply once a day';
 $PALANG['reply_once_per_week'] = 'Reply once a week';
+$PALANG['reply_custom'] = 'Custom';
+$PALANG['reply_hours'] = 'Hours';
+$PALANG['reply_days'] = 'Days';
 
 $PALANG['pViewlog_welcome'] = 'View the last %s actions for ';
 $PALANG['pViewlog_welcome_all'] = 'View the last %s actions ';

@@ -244,6 +244,9 @@ $PALANG['reply_once'] = 'Svara en gång';
 $PALANG['reply_every_mail'] = 'Svara på varje meddelande';
 $PALANG['reply_once_per_day'] = 'Svara en gång om dagen';
 $PALANG['reply_once_per_week'] = 'Svara en gång i veckan';
+$PALANG['reply_custom'] = 'Anpassat'; # XXX
+$PALANG['reply_hours'] = 'Timmar'; # XXX
+$PALANG['reply_days'] = 'Dagar'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Visa de senaste %s åtgärderna för ';
 $PALANG['pViewlog_welcome_all'] = 'Visa de senaste %s åtgärderna ';

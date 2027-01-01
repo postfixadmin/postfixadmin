@@ -297,6 +297,9 @@ $PALANG['reply_once'] = '한 번만 답장';
 $PALANG['reply_every_mail'] = '메일 수신 시마다 답장';
 $PALANG['reply_once_per_day'] = '하루에 한 번 답장';
 $PALANG['reply_once_per_week'] = '일주일에 한 번 답장';
+$PALANG['reply_custom'] = '사용자 지정'; # XXX
+$PALANG['reply_hours'] = '시간'; # XXX
+$PALANG['reply_days'] = '일'; # XXX
 
 $PALANG['pViewlog_welcome'] = '최근 %s개의 작업 내역 보기: ';
 $PALANG['pViewlog_welcome_all'] = '최근 %s개의 작업 내역 보기 ';

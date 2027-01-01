@@ -33,8 +33,18 @@
                 <label class="col-md-6" for="fInterval_Time">{$PALANG.pVacation_reply_type}:</label>
                 <div class="col-md-6">
                     <select class="form-control" name="fInterval_Time" id="fInterval_Time">
-                        {html_options options=$select_options selected=$tInterval_Time}
+                        {html_options options=$interval.options selected=$interval.selection}
                     </select>
+                    <div class="vacation-custom mt-2">
+                        <label for="fIntervalAmount">{$PALANG.pVacation_reply_delay_time}</label>
+                        <div class="input-group">
+                            <input class="form-control" type="text" inputmode="numeric" name="fIntervalAmount" id="fIntervalAmount" value="{$interval.amount}"/>
+                            <select class="form-select" name="fIntervalUnit" aria-label="{$PALANG.pVacation_reply_delay_time}">
+                                <option value="hours"{if $interval.unit == 'hours'} selected{/if}>{$PALANG.reply_hours}</option>
+                                <option value="days"{if $interval.unit == 'days'} selected{/if}>{$PALANG.reply_days}</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="p-3">

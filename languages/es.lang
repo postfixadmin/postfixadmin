@@ -241,6 +241,9 @@ $PALANG['reply_once'] = 'Responder una vez';
 $PALANG['reply_every_mail'] = 'Responder a cada correo';
 $PALANG['reply_once_per_day'] = 'Responder una vez por día';
 $PALANG['reply_once_per_week'] = 'Responder una vez por semana';
+$PALANG['reply_custom'] = 'Personalizado';
+$PALANG['reply_hours'] = 'Horas';
+$PALANG['reply_days'] = 'Días';
 
 $PALANG['pViewlog_welcome'] = 'Ver las últimas %s acciones para ';
 $PALANG['pViewlog_welcome_all'] = 'Ver las últimas %s acciones ';

@@ -240,6 +240,9 @@ $PALANG['reply_once'] = 'Reply once'; # XXX
 $PALANG['reply_every_mail'] = 'Reply on every mail'; # XXX
 $PALANG['reply_once_per_day'] = 'Reply once a day'; # XXX
 $PALANG['reply_once_per_week'] = 'Reply once per week'; # XXX
+$PALANG['reply_custom'] = 'Personalizzato'; # XXX
+$PALANG['reply_hours'] = 'Ore'; # XXX
+$PALANG['reply_days'] = 'Giorni'; # XXX
 
 $PALANG['pViewlog_welcome'] = 'Elenca gli ultimi %s eventi per ';
 $PALANG['pViewlog_welcome_all'] = 'Elenca gli ultimi %s eventi ';

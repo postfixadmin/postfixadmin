@@ -454,7 +454,7 @@ $CONF['transport_default'] = 'virtual';
 //
 
 // If you want to use virtual vacation for you mailbox users set this to 'YES'.
-// NOTE: Make sure that you install the vacation module. (See VIRTUAL-VACATION/)
+// NOTE: Make sure that you install the vacation module. (See DOCUMENTS/VACATION.md)
 $CONF['vacation'] = 'NO';
 
 // This is the autoreply domain that you will need to set in your Postfix
@@ -471,8 +471,7 @@ $CONF['vacation_control'] ='YES';
 // Set to 'YES' if your domain admins should be able to edit user vacation.
 $CONF['vacation_control_admin'] = 'YES';
 
-// Optional PHP Vacation INI file used by the web reply selector.
-// A declared [reply_intervals] section overrides the choices below.
+// Optional PHP Vacation transport settings. The web form uses mailbox intervals.
 $CONF['vacation_config'] = '/etc/postfixadmin/vacation.ini';
 
 // ReplyType options
