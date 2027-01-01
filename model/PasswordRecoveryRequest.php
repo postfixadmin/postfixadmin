@@ -21,7 +21,7 @@ final class PasswordRecoveryRequest
             $phone = isset($row['phone']) ? trim($row['phone']) : null;
 
             if ($email_other) {
-                self::sendCodebyEmail($email_other, $username, $token);
+                self::sendCodebyEmail($email_other, $username, $token, $accountType);
             } elseif ($phone) {
                 self::sendCodebySMS($phone, $token);
             } else {
@@ -30,10 +30,11 @@ final class PasswordRecoveryRequest
         }
     }
 
-    private static function sendCodebyEmail($to, $username, $code)
+    private static function sendCodebyEmail($to, $username, $code, string $accountType)
     {
         try {
-            $url = getPasswordRecoverySiteUrl() . 'password-change.php?username=' . urlencode($username) . '&code=' . $code;
+            $path = $accountType === 'mailbox' ? 'users/password-change.php' : 'password-change.php';
+            $url = getPasswordRecoverySiteUrl() . $path . '?username=' . urlencode($username) . '&code=' . $code;
         } catch (RuntimeException $e) {
             error_log(__FILE__ . ' - ' . $e->getMessage());
             return false;
