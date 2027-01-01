@@ -166,10 +166,6 @@ if (Config::bool('alias_domain')) {
 # aliases
 #
 
-$table_alias = table_by_key('alias');
-$table_domain = table_by_key('domain');
-$table_mailbox = table_by_key('mailbox');
-
 if (count($search) == 0 || !isset($search['_'])) {
     $search_alias = array('domain' => $fDomain);
 } else {
@@ -207,76 +203,16 @@ $tAlias = $handler->result();
 $display_mailbox_aliases = Config::bool('alias_control_admin');
 $password_expiration = Config::bool('password_expiration');
 
-# build the sql query
-$sql_select = "SELECT $table_mailbox.* ";
-$sql_from = " FROM $table_mailbox ";
-$sql_join = "";
-$sql_where = " WHERE ";
-$sql_order = " ORDER BY $table_mailbox.username ";
-$sql_limit = " LIMIT $page_size OFFSET $fDisplay";
-$sql_params = [];
-
-if (count($search) == 0 || !isset($search['_'])) {
-    $sql_where .= " $table_mailbox.domain= :domain ";
-    $sql_params['domain'] = $fDomain;
-} else {
-    $searchterm = $search['_'];
-    $sql_where .= db_in_clause("$table_mailbox.domain", $list_domains, $sql_params) . " ";
-    $sql_where .= " AND ( $table_mailbox.username LIKE :searchterm OR $table_mailbox.name LIKE :searchterm ";
-    $sql_params['searchterm'] = "%$searchterm%";
-
-    if ($display_mailbox_aliases) {
-        $sql_where .= " OR $table_alias.goto LIKE :searchterm ";
-    }
-    $sql_where .= " ) ";
-}
-if ($display_mailbox_aliases) {
-    $sql_select .= ", $table_alias.goto ";
-    $sql_join .= " LEFT JOIN $table_alias ON $table_mailbox.username=$table_alias.address ";
-}
-
-if ($password_expiration) {
-    $sql_select .= ", $table_mailbox.password_expiry as password_expiration, $table_domain.password_expiry as domain_password_expiration ";
-    $sql_join .= " LEFT JOIN $table_domain ON $table_mailbox.domain=$table_domain.domain ";
-}
-
-if (Config::bool('vacation_control_admin')) {
-    $table_vacation = table_by_key('vacation');
-    $sql_select .= ", $table_vacation.active AS v_active ";
-    $sql_join .= " LEFT JOIN $table_vacation ON $table_mailbox.username=$table_vacation.email ";
-}
-
-if (Config::bool('used_quotas') && Config::bool('new_quota_table')) {
-    $table_quota2 = table_by_key('quota2');
-    $sql_select .= ", $table_quota2.bytes as current ";
-    $sql_join .= " LEFT JOIN $table_quota2 ON $table_mailbox.username=$table_quota2.username ";
-}
-
-if (Config::bool('used_quotas') && (!Config::bool('new_quota_table'))) {
-    $table_quota = table_by_key('quota');
-    $sql_select .= ", $table_quota.current ";
-    $sql_join .= " LEFT JOIN $table_quota ON $table_mailbox.username=$table_quota.username ";
-    $sql_where .= " AND ( $table_quota.path='quota/storage' OR  $table_quota.path IS NULL ) ";
-}
-
-// Check the complete authorized result set, before pagination.
-$show_mailbox_mfa = false;
-if (db_query_one("SELECT 1 $sql_from $sql_join $sql_where AND $table_mailbox.totp_secret IS NOT NULL AND $table_mailbox.totp_secret <> '' LIMIT 1", $sql_params)) {
-    $show_mailbox_mfa = true;
-}
-
-$mailbox_pagebrowser_query = "$sql_from\n$sql_join\n$sql_where\n$sql_order";
-
-$query = "$sql_select\n$mailbox_pagebrowser_query\n$sql_limit";
-
-$result = db_query_all($query, $sql_params);
+$mailbox_handler = new MailboxHandler(0, $admin_username);
+$mailbox_overview = $mailbox_handler->getOverview($fDomain, $search['_'] ?? null, $fDisplay);
+$show_mailbox_mfa = $mailbox_overview['show_mfa'];
+$pagebrowser_mailbox = $mailbox_overview['pages'];
 
 $tMailbox = array();
 
 
-foreach ($result as $row) {
-    $row['mfa'] = isset($row['totp_secret']) && $row['totp_secret'] !== '';
-    unset($row['totp_secret']);
+foreach ($mailbox_overview['rows'] as $row) {
+    $row['mfa'] = (bool)$row['mfa'];
     if ($password_expiration) {
         $password_expiration_timestamp = strtotime((string)$row['password_expiration']);
         $row['password_expiration_never'] = mailbox_password_expiration_is_never(
@@ -314,7 +250,6 @@ foreach ($result as $row) {
     }
     if (db_pgsql()) {
         $row['modified'] = date('Y-m-d H:i', strtotime($row['modified']));
-        $row['created'] = date('Y-m-d H:i', strtotime($row['created']));
         $row['active'] = ('t' == $row['active']) ? 1 : 0;
 
         if (Config::bool('vacation_control_admin')) {
@@ -379,8 +314,6 @@ foreach ($tMailbox as &$mailbox) {
     }
 }
 unset($mailbox);
-
-$pagebrowser_mailbox = create_page_browser("$table_mailbox.username", $mailbox_pagebrowser_query, $sql_params);
 
 $pagination_params = ['domain' => $fDomain];
 if (isset($search['_']) && $search['_'] !== '') {
