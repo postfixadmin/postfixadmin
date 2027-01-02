@@ -34,7 +34,7 @@ Values that legitimately need `|raw` include:
 
 - config variables holding HTML, e.g. `{#x#}` from `configs/menu.conf` and `$CONF.show_status_text`
 - the output of HTML-producing modifiers such as `{$text|highlight:$search|raw}`, which
-  escapes `$text` itself and then adds the `<span class='searchresult'>` markup
+  escapes `$text` itself and then adds the `<mark class="searchresult">` markup
 
 ## Escape modifiers and auto-escaping
 
