@@ -15,6 +15,94 @@ class MailboxHandler extends PFAHandler
     protected array $searchfields = ['username'];
     protected string $quota_error = 'pEdit_mailbox_quota_text_error';
 
+    /**
+     * Read the virtual mailbox list within the administrator's domain scope.
+     * A null search selects the current domain. A search spans all managed domains.
+     *
+     * @return array{rows: array, pages: array, show_mfa: bool}
+     */
+    public function getOverview(string $domain, ?string $search, int $offset): array
+    {
+        if ($this->admin_username === '' || !in_array($domain, $this->allowed_domains, true)) {
+            throw new InvalidArgumentException(Config::lang('invalid_parameter'));
+        }
+
+        $table_mailbox = table_by_key($this->db_table);
+        $table_alias = table_by_key('alias');
+        $table_domain = table_by_key('domain');
+        $display_mailbox_aliases = Config::bool('alias_control_admin');
+        $sql_select = "SELECT $table_mailbox.username, $table_mailbox.name, $table_mailbox.quota, $table_mailbox.modified, $table_mailbox.active, "
+            . "CASE WHEN $table_mailbox.totp_secret IS NOT NULL AND $table_mailbox.totp_secret <> '' THEN 1 ELSE 0 END AS mfa ";
+        if (Config::bool('smtp_active_flag')) {
+            $sql_select .= ", $table_mailbox.smtp_active ";
+        }
+        $sql_from = " FROM $table_mailbox ";
+        $sql_join = "";
+        $sql_where = " WHERE ";
+        $sql_order = " ORDER BY $table_mailbox.username ";
+        $configured_page_size = Config::read('page_size');
+        $page_size = is_numeric($configured_page_size) ? (int)$configured_page_size : 0;
+        $sql_limit = " LIMIT $page_size OFFSET $offset";
+        $sql_params = [];
+
+        if ($search === null) {
+            $sql_where .= " $table_mailbox.domain= :domain ";
+            $sql_params['domain'] = $domain;
+        } else {
+            $sql_where .= db_in_clause("$table_mailbox.domain", $this->allowed_domains, $sql_params) . " ";
+            $sql_where .= " AND ( $table_mailbox.username LIKE :searchterm OR $table_mailbox.name LIKE :searchterm ";
+            $sql_params['searchterm'] = "%$search%";
+
+            if ($display_mailbox_aliases) {
+                $sql_where .= " OR $table_alias.goto LIKE :searchterm ";
+            }
+            $sql_where .= " ) ";
+        }
+        if ($display_mailbox_aliases) {
+            $sql_select .= ", $table_alias.goto ";
+            $sql_join .= " LEFT JOIN $table_alias ON $table_mailbox.username=$table_alias.address ";
+        }
+
+        if (Config::bool('password_expiration')) {
+            $sql_select .= ", $table_mailbox.password_expiry as password_expiration, $table_domain.password_expiry as domain_password_expiration ";
+            $sql_join .= " LEFT JOIN $table_domain ON $table_mailbox.domain=$table_domain.domain ";
+        }
+
+        if (Config::bool('vacation_control_admin')) {
+            $table_vacation = table_by_key('vacation');
+            $sql_select .= ", $table_vacation.active AS v_active ";
+            $sql_join .= " LEFT JOIN $table_vacation ON $table_mailbox.username=$table_vacation.email ";
+        }
+
+        if (Config::bool('used_quotas') && Config::bool('new_quota_table')) {
+            $table_quota2 = table_by_key('quota2');
+            $sql_select .= ", $table_quota2.bytes as current ";
+            $sql_join .= " LEFT JOIN $table_quota2 ON $table_mailbox.username=$table_quota2.username ";
+        }
+
+        if (Config::bool('used_quotas') && (!Config::bool('new_quota_table'))) {
+            $table_quota = table_by_key('quota');
+            $sql_select .= ", $table_quota.current ";
+            $sql_join .= " LEFT JOIN $table_quota ON $table_mailbox.username=$table_quota.username ";
+            $sql_where .= " AND ( $table_quota.path='quota/storage' OR  $table_quota.path IS NULL ) ";
+        }
+
+        // Check the complete authorized result set, before pagination.
+        $show_mailbox_mfa = (bool)db_query_one("SELECT 1 $sql_from $sql_join $sql_where AND $table_mailbox.totp_secret IS NOT NULL AND $table_mailbox.totp_secret <> '' LIMIT 1", $sql_params);
+
+        $mailbox_pagebrowser_query = "$sql_from\n$sql_join\n$sql_where\n$sql_order";
+
+        $query = "$sql_select\n$mailbox_pagebrowser_query\n$sql_limit";
+
+        $result = db_query_all($query, $sql_params);
+
+        return [
+            'rows' => $result,
+            'pages' => create_page_browser("$table_mailbox.username", $mailbox_pagebrowser_query, $sql_params),
+            'show_mfa' => $show_mailbox_mfa,
+        ];
+    }
+
     # init $this->struct, $this->db_table and $this->id_field
     protected function initStruct()
     {

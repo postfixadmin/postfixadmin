@@ -42,6 +42,45 @@ class MailboxHandlerTest extends \PHPUnit\Framework\TestCase
         $this->assertEmpty($results);
     }
 
+    public function testOverviewSearchAndPaginationStayWithinManagedDomains(): void
+    {
+        $admin = 'overview@example.org';
+        foreach (['first.example', 'second.example', 'outside.example'] as $domain) {
+            self::assertSame(1, db_insert('domain', ['domain' => $domain, 'description' => 'Overview fixture', 'transport' => 'virtual', 'active' => 1]));
+            if ($domain !== 'outside.example') {
+                self::assertSame(1, db_insert('domain_admins', ['username' => $admin, 'domain' => $domain, 'active' => 1], ['created']));
+            }
+            db_insert('mailbox', [
+                'username' => 'user@' . $domain,
+                'password' => 'fixture',
+                'name' => 'Overview search',
+                'maildir' => $domain . '/user/',
+                'local_part' => 'user',
+                'domain' => $domain,
+                'quota' => 0,
+                'active' => 1,
+                'totp_secret' => $domain === 'outside.example' ? 'fixture' : null,
+            ]);
+        }
+
+        $handler = new MailboxHandler(0, $admin);
+        $selected = $handler->getOverview('first.example', null, 0);
+        self::assertSame(['user@first.example'], array_column($selected['rows'], 'username'));
+
+        $first = $handler->getOverview('first.example', 'Overview search', 0);
+        self::assertSame(['user@first.example', 'user@second.example'], array_column($first['rows'], 'username'));
+        self::assertFalse($first['show_mfa']);
+        self::assertSame([], $first['pages']);
+        self::assertArrayNotHasKey('password', $first['rows'][0]);
+        self::assertArrayNotHasKey('totp_secret', $first['rows'][0]);
+
+        $second = $handler->getOverview('first.example', 'Overview search', 1);
+        self::assertSame(['user@second.example'], array_column($second['rows'], 'username'));
+
+        $this->expectException(InvalidArgumentException::class);
+        $handler->getOverview('outside.example', null, 0);
+    }
+
     public function testQuotaValidationDistinguishesMailboxAndDomainLimits()
     {
         Config::write('quota', 'YES');
