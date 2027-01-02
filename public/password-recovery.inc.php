@@ -73,9 +73,16 @@ function renderPasswordChange(string $context): void
     $smarty->display('index.tpl');
 }
 
+/**
+ * @param 'admin'|'users' $context
+ */
 function renderPasswordRecovery(string $context): void
 {
     $smarty = PFASmarty::getInstance();
+
+    if (!in_array($context, ['admin', 'users'])) {
+        throw new \InvalidArgumentException("context must be admin or users");
+    }
 
     if ($context === 'admin' && !Config::read('forgotten_admin_password_reset') ||
         $context === 'users' && (!Config::read('forgotten_user_password_reset') || Config::read('mailbox_postpassword_script'))) {
@@ -90,7 +97,7 @@ function renderPasswordRecovery(string $context): void
             throw new \InvalidArgumentException("fUsername field required");
         }
 
-        PasswordRecoveryRequest::send($context === 'admin' ? 'admin' : 'mailbox', $username);
+        PasswordRecoveryRequest::send($context, $username);
 
         // throttle password reset requests to prevent brute force attack
         $elapsed_time = microtime(true) - $start_time;

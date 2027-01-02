@@ -109,7 +109,7 @@ if ($authenticated && safepost('submit') === 'check_integrity') {
     try {
         $integrity_problems = array_values(array_filter(
             (new DatabaseIntegrityChecker())->check(),
-            fn (array $result): bool => $result['orphan_count'] > 0
+            fn(array $result): bool => $result['orphan_count'] > 0
         ));
     } catch (\Exception $e) {
         $integrity_failed = true;
@@ -185,24 +185,19 @@ function create_admin($values)
 
     $handler = new AdminHandler(1, 'setup.php');
 
-
     if (!$handler->init($values['username'])) {
-        return array(1, "", $handler->errormsg);
+        return [1, "", $handler->errormsg];
     }
 
     if (!$handler->set($values)) {
-        return array(1, "", $handler->errormsg);
+        return [1, "", $handler->errormsg];
     }
 
     if (!$handler->save()) {
-        return array(1, "", $handler->errormsg);
+        return [1, "", $handler->errormsg];
     }
 
-    return array(
-            0,
-            $handler->infomsg['success'],
-            array(),
-    );
+    return [0, $handler->infomsg['success'], array()];
 }
 
 /**
@@ -260,6 +255,9 @@ function do_software_environment_check()
         $info[] = "Webserver - " . apache_get_version();
     }
 
+    if (empty(Config::read_string('site_url'))) {
+        $warn[] = "\$CONF['site_url'] is not set, password-recovery via email will not work. ";
+    }
 
     $info[] = "Postfixadmin public url detected as " . getSiteUrl($_SERVER) . " use \$CONF['site_url'] to override";
 
@@ -327,10 +325,10 @@ function do_software_environment_check()
 
             if (is_writeable($error_log_file)) {
                 $err = "Possibly helpful error_log messages - " . htmlspecialchars(
-                    implode("",
-                        array_slice(file($error_log_file), -4, 3)  // last three lines, might fail miserably if error_log is large.
-                    )
-                );
+                        implode("",
+                            array_slice(file($error_log_file), -4, 3)  // last three lines, might fail miserably if error_log is large.
+                        )
+                    );
 
                 $error[] = nl2br($err);
             }

@@ -3,34 +3,43 @@
 final class PasswordRecoveryRequest
 {
     /**
-     * @param 'admin'|'mailbox' $accountType
+     * @param 'admin'|'users' $context
      */
-    public static function send(string $accountType, string $username): void
+    public static function send(string $context, string $username): void
     {
+        $accountType = ($context === 'admin' ? 'admin' : 'mailbox');
+
         $login = new Login($accountType);
 
         $token = $login->generatePasswordRecoveryCode($username);
 
-        if ($token !== false) {
-            $table = table_by_key($accountType);
-            $row = db_query_one("SELECT * FROM $table WHERE username= :username", array('username' => $username));
-
-            // $row must exist unless there's a race condition?
-
-            $email_other = isset($row['email_other']) ? trim($row['email_other']) : null;
-            $phone = isset($row['phone']) ? trim($row['phone']) : null;
-
-            if ($email_other) {
-                self::sendCodebyEmail($email_other, $username, $token, $accountType);
-            } elseif ($phone) {
-                self::sendCodebySMS($phone, $token);
-            } else {
-                error_log(__FILE__ . " - No mechanism configured for password-recovery.");
-            }
+        if ($token === false) {
+            error_log("Postfixadmin password recovery - token not generated for mailbox $username; cool down");
+            return;
         }
+
+        $table = table_by_key($accountType);
+        $row = db_query_one("SELECT * FROM $table WHERE username = :username", ['username' => $username]);
+
+        // $row must exist unless there's a race condition?
+        $email_other = isset($row['email_other']) ? trim($row['email_other']) : null;
+        $phone = isset($row['phone']) ? trim($row['phone']) : null;
+
+        if ($email_other) {
+            self::sendCodebyEmail($email_other, $username, $token, $accountType);
+        } elseif ($phone) {
+            self::sendCodebySMS($phone, $token);
+        } else {
+            error_log(__FILE__ . "Postfixadmin password recovery - No mechanism configured for password-recovery for $username (blank email_other and phone)");
+        }
+
     }
 
-    private static function sendCodebyEmail($to, $username, $code, string $accountType)
+    private static function sendCodebyEmail(string $to,
+                                            string $username,
+                                            #[\SensitiveParameter]
+                                            string $code,
+                                            string $accountType)
     {
         try {
             $path = $accountType === 'mailbox' ? 'users/password-change.php' : 'password-change.php';

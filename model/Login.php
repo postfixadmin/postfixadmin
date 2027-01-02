@@ -53,7 +53,7 @@ class Login
     }
 
     /**
-     * Updates db with password recovery code, and returns it.
+     * Updates db with password recovery code, and returns it. Will not generate a new code if one has been recently issued
      * @param string $username
      * @return false|string
      * @throws Exception
