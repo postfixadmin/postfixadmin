@@ -348,6 +348,66 @@ class MailboxHandler extends PFAHandler
         return $ok && parent::set($values);
     }
 
+    protected function bulkEditableFields(): array
+    {
+        return Config::bool('smtp_active_flag') ? ['smtp_active'] : [];
+    }
+
+    /**
+     * @return array{changed: int, failed: list<string>, warnings: list<string>, auditFailed: bool}
+     */
+    public static function updateDomainSmtp(string $admin, string $domain, bool $enabled): array
+    {
+        if (!Config::bool('smtp_active_flag')) {
+            throw new LogicException('Bulk SMTP changes are unavailable');
+        }
+
+        $domain = strtolower($domain);
+        if ($admin === '' || !in_array($domain, list_domains_for_admin($admin), true)) {
+            throw new InvalidArgumentException(Config::lang('invalid_parameter'));
+        }
+
+        $table = table_by_key('mailbox');
+        $mailboxes = db_query_all(
+            "SELECT username, CASE WHEN smtp_active = :previous THEN 1 ELSE 0 END AS needs_change
+             FROM $table WHERE domain = :domain ORDER BY username",
+            ['domain' => $domain, 'previous' => db_get_boolean(!$enabled)]
+        );
+
+        $ids = [];
+        foreach ($mailboxes as $row) {
+            if ((int)$row['needs_change']) {
+                $ids[] = (string)$row['username'];
+            }
+        }
+        $bulk = self::bulkEditField(
+            $ids,
+            'smtp_active',
+            $enabled ? '1' : '0',
+            static fn () => new self(0, $admin),
+            static fn (array $record): bool => ($record['domain'] ?? null) === $domain,
+            false
+        );
+        $changedAddresses = $bulk['changed'];
+        $changed = count($changedAddresses);
+        $result = ['changed' => $changed, 'failed' => $bulk['failed'], 'warnings' => $bulk['warnings'], 'auditFailed' => false];
+        if ($changed > 0) {
+            $total = count($mailboxes);
+            $data = "$changed/$total";
+            if ($changed < $total && $changed <= 10) {
+                $data .= ': ' . implode(', ', $changedAddresses);
+            }
+            try {
+                $result['auditFailed'] = !db_log($domain, $enabled ? 'enable_domain_smtp' : 'disable_domain_smtp', $data);
+            } catch (Exception $exception) {
+                error_log('PostfixAdmin: domain SMTP audit failed (' . get_class($exception) . ')');
+                $result['auditFailed'] = true;
+            }
+        }
+
+        return $result;
+    }
+
     protected function postSave(): bool
     {
         if ($this->new) {
