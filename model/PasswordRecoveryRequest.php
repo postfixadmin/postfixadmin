@@ -36,10 +36,10 @@ final class PasswordRecoveryRequest
     }
 
     private static function sendCodebyEmail(string $to,
-                                            string $username,
-                                            #[\SensitiveParameter]
-                                            string $code,
-                                            string $accountType)
+        string $username,
+        #[\SensitiveParameter]
+        string $code,
+        string $accountType)
     {
         try {
             $path = $accountType === 'mailbox' ? 'users/password-change.php' : 'password-change.php';

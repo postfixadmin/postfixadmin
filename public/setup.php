@@ -109,7 +109,7 @@ if ($authenticated && safepost('submit') === 'check_integrity') {
     try {
         $integrity_problems = array_values(array_filter(
             (new DatabaseIntegrityChecker())->check(),
-            fn(array $result): bool => $result['orphan_count'] > 0
+            fn (array $result): bool => $result['orphan_count'] > 0
         ));
     } catch (\Exception $e) {
         $integrity_failed = true;
@@ -325,10 +325,10 @@ function do_software_environment_check()
 
             if (is_writeable($error_log_file)) {
                 $err = "Possibly helpful error_log messages - " . htmlspecialchars(
-                        implode("",
-                            array_slice(file($error_log_file), -4, 3)  // last three lines, might fail miserably if error_log is large.
-                        )
-                    );
+                    implode("",
+                        array_slice(file($error_log_file), -4, 3)  // last three lines, might fail miserably if error_log is large.
+                    )
+                );
 
                 $error[] = nl2br($err);
             }
